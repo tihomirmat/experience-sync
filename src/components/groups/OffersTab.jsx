@@ -143,6 +143,7 @@ export default function OffersTab({ tenantId }) {
   const openPdf = (offer) => {
     const html = generateOfferHtml(offer, tenant);
     const win = window.open('', '_blank');
+    if(!win){toast.error('Dovolite odpiranje okna za tisk.');return;}win.opener=null;
     win.document.write(html);
     win.document.close();
   };
@@ -392,6 +393,8 @@ function OfferPreview({ offer, tenant }) {
 }
 
 function generateOfferHtml(offer, tenant) {
+  const clean=row=>Object.fromEntries(Object.entries(row||{}).map(([k,v])=>[k,typeof v==='string'?v.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;"):v]));
+  offer=clean(offer);tenant=clean(tenant);
   const includes = (offer.includes || '').split('\n').filter(Boolean);
   const excludes = (offer.excludes || '').split('\n').filter(Boolean);
   return `<!DOCTYPE html>
