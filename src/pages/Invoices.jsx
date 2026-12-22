@@ -231,13 +231,13 @@ export default function Invoices() {
 
   return (
     <div>
-      <PageHeader title="Invoices" subtitle={`${invoices.length} invoices`}>
+      <PageHeader title="Računi" subtitle={`${invoices.length} računov`}>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <Input placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56" />
+          <Input placeholder="Išči račun" value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56" />
         </div>
         <Button disabled={userRole === 'staff'} onClick={openCreate} size="sm" className="gap-2">
-          <Plus className="w-4 h-4" /> New Invoice
+          <Plus className="w-4 h-4" /> Nov račun
         </Button>
       </PageHeader>
 
@@ -255,7 +255,7 @@ export default function Invoices() {
           <SelectTrigger className="w-36 h-9"><SelectValue placeholder="Kanal" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Vsi kanali</SelectItem>
-            <SelectItem value="direct">Direct</SelectItem>
+            <SelectItem value="direct">Neposredno</SelectItem>
             <SelectItem value="airbnb">Airbnb</SelectItem>
             <SelectItem value="gyg">GetYourGuide</SelectItem>
             <SelectItem value="bookingcom">Booking.com</SelectItem>
@@ -265,7 +265,7 @@ export default function Invoices() {
       </div>
 
       {invoices.length === 0 && !isLoading ? (
-        <EmptyState icon={FileText} title="No invoices" description="Create invoices from bookings or manually." actionLabel="New Invoice" onAction={openCreate} />
+        <EmptyState icon={FileText} title="Ni še računov" description="Račun lahko pripravite iz rezervacije ali ga vnesete ročno." actionLabel="Nov račun" onAction={openCreate} />
       ) : (
         <>
           <DataTable columns={columns} data={filtered} isLoading={isLoading} />
@@ -295,8 +295,8 @@ export default function Invoices() {
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div><p className="text-xs text-gray-400">Customer</p><p className="font-medium">{selectedInvoice.company_name || selectedInvoice.customer_name || '—'}</p></div>
-                <div><p className="text-xs text-gray-400">Total</p><p className="font-medium">€{(selectedInvoice.gross_total || 0).toFixed(2)}</p></div>
-                <div><p className="text-xs text-gray-400">Issue Date</p><p>{selectedInvoice.issue_date || '—'}</p></div>
+                <div><p className="text-xs text-gray-400">Skupaj</p><p className="font-medium">€{(selectedInvoice.gross_total || 0).toFixed(2)}</p></div>
+                <div><p className="text-xs text-gray-400">Datum izdaje</p><p>{selectedInvoice.issue_date || '—'}</p></div>
                 <div><p className="text-xs text-gray-400">Status</p><p className="capitalize">{selectedInvoice.status}</p></div>
               </div>
               <div className="border-t pt-3">
@@ -311,20 +311,20 @@ export default function Invoices() {
       {/* Invoice Form Dialog */}
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>New Invoice</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Nov račun</DialogTitle></DialogHeader>
           <div className="space-y-6">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className="space-y-1.5"><Label>Type</Label>
+              <div className="space-y-1.5"><Label>Vrsta</Label>
                 <Select value={form.invoice_type || 'invoice'} onValueChange={v => setForm({...form, invoice_type: v})}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="invoice">Invoice</SelectItem>
-                    <SelectItem value="proforma">Proforma</SelectItem>
-                    <SelectItem value="credit_note">Credit Note</SelectItem>
+                    <SelectItem value="invoice">Račun</SelectItem>
+                    <SelectItem value="proforma">Predračun</SelectItem>
+                    <SelectItem value="credit_note">Dobropis</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5"><Label>Language</Label>
+              <div className="space-y-1.5"><Label>Jezik</Label>
                 <Select value={form.language || 'sl'} onValueChange={v => setForm({...form, language: v})}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -335,25 +335,25 @@ export default function Invoices() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5"><Label>Issue Date</Label>
+              <div className="space-y-1.5"><Label>Datum izdaje</Label>
                 <Input type="date" value={form.issue_date || ''} onChange={e => setForm({...form, issue_date: e.target.value})} /></div>
-              <div className="space-y-1.5"><Label>Due Date</Label>
+              <div className="space-y-1.5"><Label>Zapade</Label>
                 <Input type="date" value={form.due_date || ''} onChange={e => setForm({...form, due_date: e.target.value})} /></div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5"><Label>Company</Label>
+              <div className="space-y-1.5"><Label>Podjetje</Label>
                 <Select value={form.company_id || ''} onValueChange={v => {
                   const comp = companies.find(c => c.id === v);
                   setForm({...form, company_id: v, company_name: comp?.company_name, company_vat_id: comp?.vat_id});
                 }}>
-                  <SelectTrigger><SelectValue placeholder="Select company..." /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder="Izberite podjetje" /></SelectTrigger>
                   <SelectContent>
                     {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5"><Label>Customer Name</Label>
+              <div className="space-y-1.5"><Label>Ime stranke</Label>
                 <Input value={form.customer_name || ''} onChange={e => setForm({...form, customer_name: e.target.value})} /></div>
             </div>
 
@@ -362,27 +362,27 @@ export default function Invoices() {
                 setForm({...form, reverse_charge: v});
                 setLines(lines.map(l => recalcLine({...l, reverse_charge: v})));
               }} />
-              <Label>Reverse charge (EU B2B)</Label>
+              <Label>Obrnjena davčna obveznost (EU B2B)</Label>
             </div>
 
             {/* Lines */}
             <div>
               <div className="flex items-center justify-between mb-3">
-                <Label className="text-sm font-medium">Invoice Lines</Label>
-                <Button variant="outline" size="sm" onClick={addLine} className="gap-1"><Plus className="w-3 h-3" /> Add Line</Button>
+                <Label className="text-sm font-medium">Postavke</Label>
+                <Button variant="outline" size="sm" onClick={addLine} className="gap-1"><Plus className="w-3 h-3" /> Dodaj postavko</Button>
               </div>
               <div className="space-y-3">
                 {lines.map((line, i) => (
                   <div key={i} className="grid grid-cols-12 gap-2 items-end p-3 bg-gray-50 rounded-lg">
-                    <div className="col-span-5 space-y-1"><Label className="text-xs">Description</Label>
+                    <div className="col-span-5 space-y-1"><Label className="text-xs">Opis</Label>
                       <Input value={line.description} onChange={e => updateLine(i, 'description', e.target.value)} /></div>
-                    <div className="col-span-1 space-y-1"><Label className="text-xs">Qty</Label>
+                    <div className="col-span-1 space-y-1"><Label className="text-xs">Količina</Label>
                       <Input type="number" value={line.qty} onChange={e => updateLine(i, 'qty', parseFloat(e.target.value) || 0)} /></div>
-                    <div className="col-span-2 space-y-1"><Label className="text-xs">Unit Net (€)</Label>
+                    <div className="col-span-2 space-y-1"><Label className="text-xs">Neto na enoto (€)</Label>
                       <Input type="number" step="0.01" value={line.unit_price_net} onChange={e => updateLine(i, 'unit_price_net', parseFloat(e.target.value) || 0)} /></div>
-                    <div className="col-span-1 space-y-1"><Label className="text-xs">VAT %</Label>
+                    <div className="col-span-1 space-y-1"><Label className="text-xs">DDV %</Label>
                       <Input type="number" step="0.01" value={(line.vat_rate * 100).toFixed(1)} onChange={e => updateLine(i, 'vat_rate', (parseFloat(e.target.value) || 0) / 100)} /></div>
-                    <div className="col-span-2 space-y-1"><Label className="text-xs">Total</Label>
+                    <div className="col-span-2 space-y-1"><Label className="text-xs">Skupaj</Label>
                       <p className="text-sm font-medium py-2">€{(line.line_total_gross || 0).toFixed(2)}</p></div>
                     <div className="col-span-1">
                       <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => removeLine(i)}>
@@ -399,13 +399,13 @@ export default function Invoices() {
               <div className="w-64 space-y-2 text-sm">
                 <div className="flex justify-between"><span className="text-gray-500">Net</span><span>€{totals.net.toFixed(2)}</span></div>
                 <div className="flex justify-between"><span className="text-gray-500">VAT</span><span>€{totals.vat.toFixed(2)}</span></div>
-                <div className="flex justify-between border-t pt-2 font-semibold"><span>Total</span><span>€{totals.gross.toFixed(2)}</span></div>
+                <div className="flex justify-between border-t pt-2 font-semibold"><span>Skupaj</span><span>€{totals.gross.toFixed(2)}</span></div>
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={createMutation.isPending}>Create Invoice</Button>
+            <Button variant="outline" onClick={() => setShowForm(false)}>Prekliči</Button>
+            <Button onClick={handleSave} disabled={createMutation.isPending}>Ustvari račun</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
