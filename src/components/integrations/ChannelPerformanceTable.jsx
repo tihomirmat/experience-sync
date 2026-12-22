@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
+import { base44 } from '@/api/workspace';
 import { subDays, parseISO, isAfter } from 'date-fns';
 
 const CHANNEL_LABELS = {

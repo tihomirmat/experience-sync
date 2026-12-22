@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
+import { base44 } from '@/api/workspace';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTenant } from '../components/shared/TenantContext';
 import PageHeader from '../components/shared/PageHeader';
@@ -41,11 +41,9 @@ export default function IntegrationSettings() {
     queryKey: ['invoicing-connections', tenantId],
     queryFn: () => base44.entities.InvoicingConnection.filter({ tenant_id: tenantId }),
     enabled: !!tenantId,
-    onSuccess: (data) => {
-      const def = data.find(c => c.is_default);
-      if (def) setDefaultProvider(def.provider_id);
-    },
   });
+  const storedProvider = invoicingConnections.find(c => c.is_default)?.provider_id || null;
+  useEffect(() => { setDefaultProvider(storedProvider); }, [storedProvider]);
 
   const handleSetDefault = async (providerId) => {
     setDefaultProvider(providerId);
@@ -60,7 +58,7 @@ export default function IntegrationSettings() {
     if (currentTenant) {
       setInvoiceSettings({
         invoice_prefix: currentTenant.invoice_prefix || '',
-        default_vat_rate: currentTenant.default_vat_rate || 0.095,
+        default_vat_rate: currentTenant.default_vat_rate ?? 0.095,
         vat_mode: currentTenant.vat_mode || 'included',
         default_currency: currentTenant.default_currency || 'EUR',
         timezone: currentTenant.timezone || 'Europe/Ljubljana',
@@ -70,12 +68,7 @@ export default function IntegrationSettings() {
 
   const createTenantMutation = useMutation({
     mutationFn: async (data) => {
-      const tenant = await base44.entities.Tenant.create(data);
-      const user = await base44.auth.me();
-      await base44.entities.UserTenantRole.create({
-        tenant_id: tenant.id, user_id: user.id, user_email: user.email, user_name: user.full_name, role: 'owner'
-      });
-      return tenant;
+      return base44.entities.Tenant.create(data);
     },
     onSuccess: () => {
       refreshTenants();

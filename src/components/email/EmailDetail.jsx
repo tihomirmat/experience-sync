@@ -2,7 +2,7 @@ import React from 'react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Reply, Forward, Archive, Trash2, Paperclip } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { base44 } from '@/api/workspace';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 export default function EmailDetail({ email, allEmails = [], onReply, onClose }) {

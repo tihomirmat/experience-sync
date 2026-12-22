@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from './utils';
-import { base44 } from '@/api/base44Client';
+import { base44 } from '@/api/workspace';
 import { TenantProvider, useTenant } from './components/shared/TenantContext';
 import { 
   LayoutDashboard, Map, Calendar, Inbox, Users, Building2, 
@@ -13,6 +13,13 @@ import { Button } from '@/components/ui/button';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu';
+
+function allowed(page, role) {
+  if (!role) return ['Dashboard','IntegrationSettings'].includes(page);
+  if (['owner','admin'].includes(role)) return true;
+  if (['IntegrationSettings','Integrations','Partners','DmoFeeds','EmailSequences'].includes(page)) return false;
+  return role !== 'accountant' || !['Monitoring','Groups'].includes(page);
+}
 
 const navItems = [
   { name: 'Dashboard', icon: LayoutDashboard, page: 'Dashboard' },
@@ -35,7 +42,7 @@ const navItems = [
 ];
 
 function SidebarContent({ currentPageName, onClose }) {
-  const { currentTenant, tenants, switchTenant } = useTenant();
+  const { currentTenant, tenants, switchTenant, userRole } = useTenant();
 
   const { data: unpaidInvoices = [] } = useQuery({
     queryKey: ['nav-unpaid-invoices', currentTenant?.id],
@@ -61,9 +68,9 @@ function SidebarContent({ currentPageName, onClose }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
-              <span className="text-white text-sm font-bold">EO</span>
+              <span className="text-white text-sm font-bold">ES</span>
             </div>
-            <span className="font-semibold text-sm tracking-tight">Experience Ops</span>
+            <span className="font-semibold text-sm tracking-tight">Experience Sync</span>
           </div>
           {onClose && (
             <Button variant="ghost" size="icon" onClick={onClose} className="lg:hidden h-8 w-8">
@@ -104,7 +111,7 @@ function SidebarContent({ currentPageName, onClose }) {
 
       {/* Nav */}
       <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-        {navItems.map(item => {
+        {navItems.filter(item => allowed(item.page, userRole)).map(item => {
           const isActive = currentPageName === item.page;
           return (
             <Link
@@ -137,6 +144,7 @@ function SidebarContent({ currentPageName, onClose }) {
 }
 
 function LayoutInner({ children, currentPageName }) {
+  const { userRole } = useTenant();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [user, setUser] = useState(null);
 
@@ -147,7 +155,7 @@ function LayoutInner({ children, currentPageName }) {
   return (
     <div className="flex h-screen bg-[#FAFBFC]">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-[260px] shrink-0">
+      <aside className="hidden lg:block h-full w-[260px] shrink-0">
         <SidebarContent currentPageName={currentPageName} />
       </aside>
 
@@ -165,15 +173,13 @@ function LayoutInner({ children, currentPageName }) {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top bar */}
         <header className="h-14 shrink-0 border-b border-gray-100 bg-white flex items-center justify-between px-4 lg:px-6">
-          <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)} className="lg:hidden h-8 w-8">
+          <Button variant="ghost" size="icon" aria-label="Odpri meni" onClick={() => setSidebarOpen(true)} className="lg:hidden h-8 w-8">
             <Menu className="w-5 h-5" />
           </Button>
           <div className="lg:hidden" />
           <div className="hidden lg:block" />
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400">
-              <Bell className="w-4 h-4" />
-            </Button>
+            {allowed('Monitoring',userRole) && <Link aria-label="Opozorila" to="/Monitoring" className="p-2 text-gray-500 hover:text-blue-700"><Bell className="w-4 h-4" /></Link>}
             {user && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -198,7 +204,7 @@ function LayoutInner({ children, currentPageName }) {
 
         {/* Page Content */}
         <main className="flex-1 overflow-y-auto p-4 lg:p-8">
-          {children}
+          {allowed(currentPageName, userRole) ? children : <div className="p-6 text-center">Za ta pogled nimate dovoljenja. <Link className="underline" to="/">Na pregled</Link></div>}
         </main>
       </div>
     </div>

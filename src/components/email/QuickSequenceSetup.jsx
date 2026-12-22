@@ -6,7 +6,7 @@
  *  3. Zahvalno sporočilo (booking_completed) — step 3 days after
  */
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
+import { base44 } from '@/api/workspace';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { CheckCircle2, Zap, Star, Heart } from 'lucide-react';

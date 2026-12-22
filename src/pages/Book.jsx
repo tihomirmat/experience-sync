@@ -40,9 +40,9 @@ const STRINGS = {
     from: 'od',
     perPerson: '/os.',
     successTitle: 'Rezervacija prejeta!',
-    successBody: 'Vaša rezervacija je bila uspešno oddana in čaka na potrditev. Potrditev boste prejeli po e-pošti.',
-    paidTitle: 'Plačilo uspešno!',
-    paidBody: 'Vaše predplačilo je bilo prejeto in rezervacija je potrjena. Potrditev boste prejeli po e-pošti.',
+    successBody: 'Vaša rezervacija je bila uspešno oddana in čaka na potrditev. Shranite referenčno številko.',
+    paidTitle: 'Čakamo na potrditev plačila',
+    paidBody: 'Plačilo in rezervacijo mora potrditi ponudnik. Shranite referenco in pred ponovnim plačilom preverite stanje pri ponudniku.',
     cancelledTitle: 'Plačilo ni bilo dokončano',
     cancelledBody: 'Vaša rezervacija je oddana in čaka na potrditev, vendar plačilo ni bilo dokončano. Kontaktirali vas bomo glede plačila.',
     reference: 'Referenčna številka',
@@ -73,9 +73,9 @@ const STRINGS = {
     from: 'from',
     perPerson: '/pp',
     successTitle: 'Booking received!',
-    successBody: 'Your booking request has been submitted and is awaiting confirmation. You will receive a confirmation by e-mail.',
-    paidTitle: 'Payment successful!',
-    paidBody: 'Your deposit has been received and the booking is confirmed. You will receive a confirmation by e-mail.',
+    successBody: 'Your booking request has been submitted and is awaiting confirmation. Please save your reference number.',
+    paidTitle: 'Awaiting payment confirmation',
+    paidBody: 'The operator must confirm your payment and booking. Save the reference and contact the operator before paying again.',
     cancelledTitle: 'Payment not completed',
     cancelledBody: 'Your booking request has been submitted and is awaiting confirmation, but the payment was not completed. We will contact you about the payment.',
     reference: 'Reference number',
@@ -88,15 +88,15 @@ const STRINGS = {
   },
 };
 
-function fmtDate(iso, lang) {
+function fmtDate(iso, lang, timeZone) {
   try {
     return new Date(iso).toLocaleDateString(lang === 'sl' ? 'sl-SI' : 'en-GB', {
-      weekday: 'short', day: 'numeric', month: 'long', year: 'numeric',
+      timeZone, weekday: 'short', day: 'numeric', month: 'long', year: 'numeric',
     });
   } catch { return iso; }
 }
-function fmtTime(iso) {
-  try { return new Date(iso).toLocaleTimeString('sl-SI', { hour: '2-digit', minute: '2-digit' }); } catch { return ''; }
+function fmtTime(iso, timeZone) {
+  try { return new Date(iso).toLocaleTimeString('sl-SI', { timeZone, hour: '2-digit', minute: '2-digit' }); } catch { return ''; }
 }
 
 export default function Book() {
@@ -141,7 +141,9 @@ export default function Book() {
   const price = selectedDep?.price ?? experience?.base_price_from ?? null;
   const estimate = useMemo(() => (price != null ? Math.round(price * totalPax * 100) / 100 : null), [price, totalPax]);
 
-  const canSubmit = selectedDep && form.name.trim() && /\S+@\S+\.\S+/.test(form.email) && form.gdpr && totalPax >= 1 && !submitting;
+  const maxGuests = Math.min(30, selectedDep?.capacity_remaining || 0);
+  const validGuests = [adults, children].every(n => Number.isInteger(n) && n >= 0) && totalPax > 0 && totalPax <= maxGuests;
+  const canSubmit = validGuests && selectedDep && form.name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim()) && form.gdpr && totalPax >= 1 && !submitting;
 
   const submit = async () => {
     if (!canSubmit) { setSubmitError(t.required); return; }
@@ -169,7 +171,9 @@ export default function Book() {
       }
       setSuccess(data);
     } catch (e) {
-      setSubmitError(e.message || 'Error');
+      setSubmitError(e.status === 409 || e.response?.status === 409
+        ? (lang === 'sl' ? 'Termin ni več na voljo za toliko oseb. Osvežite stran in izberite drug termin.' : 'Insufficient availability. Refresh and pick another date.')
+        : (lang === 'sl' ? 'Rezervacije ni bilo mogoče oddati. Preverite podatke.' : 'Booking failed. Please check your details.'));
     } finally {
       setSubmitting(false);
     }
@@ -190,7 +194,7 @@ export default function Book() {
       <div className="min-h-screen flex items-center justify-center bg-stone-50 p-6">
         <div className="max-w-md w-full bg-white rounded-2xl shadow-sm border border-stone-100 p-8 text-center">
           {paidReturn
-            ? <CheckCircle2 className="w-12 h-12 text-green-600 mx-auto mb-4" />
+            ? <Clock className="w-12 h-12 text-amber-600 mx-auto mb-4" />
             : <AlertCircle className="w-12 h-12 text-amber-500 mx-auto mb-4" />}
           <h1 className="text-xl font-semibold text-stone-900 mb-2">{paidReturn ? t.paidTitle : t.cancelledTitle}</h1>
           <p className="text-sm text-stone-600 mb-4">{paidReturn ? t.paidBody : t.cancelledBody}</p>
@@ -233,7 +237,7 @@ export default function Book() {
           <p className="text-sm text-stone-600 mb-4">{t.successBody}</p>
           <p className="text-xs text-stone-400 uppercase tracking-wide">{t.reference}</p>
           <p className="font-mono text-lg font-semibold text-stone-800 mb-6">{success.booking_reference}</p>
-          <Button variant="outline" onClick={() => { setSuccess(null); setSelectedDep(null); }}>{t.another}</Button>
+          <Button variant="outline" onClick={() => { setSuccess(null); setSelectedDep(null); setAdults(2); setChildren(0); setForm({ name: '', email: '', phone: '', notes: '', gdpr: false, website: '' }); }}>{t.another}</Button>
         </div>
       </div>
     );
@@ -269,7 +273,7 @@ export default function Book() {
               <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4" />{experience.meeting_point_name}</span>
             )}
             {experience.base_price_from != null && (
-              <span className="flex items-center gap-1.5 font-medium text-stone-700">{t.from} {experience.base_price_from.toFixed(2)} € {t.perPerson}</span>
+              <span className="flex items-center gap-1.5 font-medium text-stone-700">{t.from} {experience.base_price_from.toFixed(2)} {experience.currency || "EUR"} {t.perPerson}</span>
             )}
           </div>
           {L('includes') && (
@@ -287,12 +291,12 @@ export default function Book() {
               {departures.map(d => (
                 <button
                   key={d.id}
-                  onClick={() => setSelectedDep(d)}
+                  onClick={() => { setSelectedDep(d); setSubmitError(''); if (!selectedDep) setAdults(Math.min(2,d.capacity_remaining)); }}
                   className={`text-left px-4 py-3 rounded-xl border transition-colors ${selectedDep?.id === d.id ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 hover:border-stone-400 bg-white text-stone-800'}`}
                 >
-                  <p className="text-sm font-medium">{fmtDate(d.start_at, lang)}</p>
+                  <p className="text-sm font-medium">{fmtDate(d.start_at, lang, experience.timezone)}</p>
                   <p className={`text-xs mt-0.5 ${selectedDep?.id === d.id ? 'text-stone-300' : 'text-stone-500'}`}>
-                    {fmtTime(d.start_at)} · {d.capacity_remaining} {t.free}{d.price != null ? ` · ${d.price.toFixed(2)} € ${t.perPerson}` : ''}
+                    {fmtTime(d.start_at, experience.timezone)} · {d.capacity_remaining} {t.free}{d.price != null ? ` · ${d.price.toFixed(2)} ${d.currency || "EUR"} ${t.perPerson}` : ''}
                   </p>
                 </button>
               ))}
@@ -307,17 +311,18 @@ export default function Book() {
             <div className="grid grid-cols-2 gap-4 max-w-xs">
               <div className="space-y-1.5">
                 <Label>{t.adults}</Label>
-                <Input type="number" min={0} max={selectedDep.capacity_remaining} value={adults}
-                  onChange={e => setAdults(Math.max(parseInt(e.target.value) || 0, 0))} />
+                <Input type="number" min={0} aria-label={t.adults} max={maxGuests} value={adults}
+                  onChange={e => setAdults(Number(e.target.value))} />
               </div>
               <div className="space-y-1.5">
                 <Label>{t.children}</Label>
-                <Input type="number" min={0} value={children}
-                  onChange={e => setChildren(Math.max(parseInt(e.target.value) || 0, 0))} />
+                <Input type="number" min={0} max={maxGuests} aria-label={t.children} value={children}
+                  onChange={e => setChildren(Number(e.target.value))} />
               </div>
             </div>
-            {estimate != null && totalPax > 0 && (
-              <p className="text-sm text-stone-600">{t.total}: <span className="font-semibold">{estimate.toFixed(2)} €</span></p>
+            {!validGuests && <p role="alert" className="text-sm text-red-700">{lang === 'sl' ? 'Dovoljeno število oseb' : 'Allowed number of guests'} 1–{maxGuests}</p>}
+            {estimate != null && validGuests && (
+              <p className="text-sm text-stone-600">{t.total}: <span className="font-semibold">{estimate.toFixed(2)} {selectedDep.currency || "EUR"}</span></p>
             )}
 
             <h2 className="font-semibold text-stone-900 pt-2">{t.yourData}</h2>

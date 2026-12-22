@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
+import { base44 } from '@/api/workspace';
 import { useTenant } from '../components/shared/TenantContext';
 import PageHeader from '../components/shared/PageHeader';
 import DateRangeFilter, { getDateRange, getPrevRange } from '../components/analytics/DateRangeFilter';

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
+import { base44 } from '@/api/workspace';
 import { format, differenceInDays } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { CheckCircle } from 'lucide-react';
