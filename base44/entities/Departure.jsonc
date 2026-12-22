@@ -43,6 +43,10 @@
     },
     "experience_title": {
       "type": "string"
+    },
+    "external_reserved": {
+      "type": "number",
+      "minimum": 0
     }
   },
   "required": [

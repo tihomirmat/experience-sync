@@ -117,6 +117,22 @@
     "booking_source_date": {
       "type": "string",
       "format": "date-time"
+    },
+    "group_offer_id": {
+      "type": "string"
+    },
+    "deposit_cents": {
+      "type": "number"
+    },
+    "company_vat_id": {
+      "type": "string"
+    },
+    "gdpr_consent_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source_channel": {
+      "type": "string"
     }
   },
   "required": [

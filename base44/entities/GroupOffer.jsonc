@@ -95,6 +95,9 @@
     },
     "invoice_id": {
       "type": "string"
+    },
+    "departure_id": {
+      "type": "string"
     }
   },
   "required": [

@@ -16,7 +16,7 @@ const sanitize = (record, manager) => manager ? record : Object.fromEntries(
   Object.entries(record).filter(([key]) => !confidential.test(key))
 );
 const clean = data => Object.fromEntries(Object.entries(data || {}).filter(([key]) =>
-  /^[a-z][a-z0-9_]*$/i.test(key) && !['id','tenant_id','created_date','created_by','created_by_id','updated_date','invoice_seq_current','constructor','prototype'].includes(key)
+  /^[a-z][a-z0-9_]*$/i.test(key) && !['id','tenant_id','created_date','created_by','created_by_id','updated_date','invoice_seq_current','operation_lock','operation_until','constructor','prototype'].includes(key)
 ));
 
 export default async function(req) {
@@ -92,7 +92,8 @@ export default async function(req) {
     }
     if (model === 'Invoice') {
       if (!['sent','paid','void','draft'].includes(data.status)) fail(400, 'Neveljaven status računa.');
-      return reply(await db.Invoice.update(arg, { status: data.status }));
+      const notes = data.notes ? [target.notes, data.notes].filter(Boolean).join('\n') : target.notes;
+      return reply(await db.Invoice.update(arg, { status: data.status, ...(notes ? { notes } : {}) }));
     }
     if (model === 'Tenant') delete data.status;
     if (model === 'EmailSequenceEnrollment' || model === 'EmailSequenceStep') {

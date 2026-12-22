@@ -72,6 +72,18 @@
         "suspended"
       ],
       "default": "active"
+    },
+    "operation_lock": {
+      "type": "string"
+    },
+    "operation_until": {
+      "type": "number"
+    },
+    "deposit_percent": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 0
     }
   },
   "required": [
