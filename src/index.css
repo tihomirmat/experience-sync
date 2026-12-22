@@ -86,3 +86,34 @@
     @apply bg-background text-foreground;
   }
 }
+:root{--primary:173 82% 25%;--ring:173 82% 32%}
+.es-shell{height:100vh;height:100dvh;color:#183636;background:#f4f7f6;font-variant-numeric:tabular-nums}
+.es-shell :is(section,article,main,form),[role=dialog]{min-width:0;overflow-wrap:anywhere}
+.es-box{background:white;border:1px solid #dfe9e6;box-shadow:0 2px 6px #19322904;border-radius:18px;padding:clamp(16px,2vw,24px)}
+.es-btn,.es-light{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 15px;border-radius:12px;font-size:14px;font-weight:600;line-height:1.35;transition:background .16s}
+.es-btn{color:white;background:#066b60}
+.es-btn:hover{background:#044b43}
+.es-light{color:#0e625b;background:#e8f4f1}
+.es-light:hover{background:#d5eee8}
+.es-btn:disabled,.es-light:disabled{opacity:.55;cursor:not-allowed}
+.es-field{border:1px solid #cddcd9;background:white;width:100%;max-width:100%;min-width:0;border-radius:10px;padding:10px 11px;min-height:44px;color:#183636;font-weight:400}
+.es-field:focus{outline:2px solid #0e867b}
+.es-scroll{scrollbar-width:thin;overscroll-behavior-x:contain}
+.es-shell a:focus-visible,.es-shell button:focus-visible{outline:3px solid #32a595;outline-offset:2px}
+@media(max-width:767px){
+ input:not([type=checkbox],[type=radio]),select,textarea,[role=combobox]{font-size:16px!important;min-height:44px;min-width:0;max-width:100%}
+ [role=dialog]{max-width:calc(100vw - 20px);max-height:92dvh;overflow-y:auto;padding:17px}
+ [role=dialog] .grid-cols-2:not(.keep-pair),[role=dialog] .grid-cols-3{grid-template-columns:1fr}
+ [role=dialog] .grid>div{min-width:0}
+ [role=dialog] button:not([role=checkbox]),.es-shell main button:not([role=checkbox]){min-height:42px}
+ .es-shell main h1{font-size:23px}
+ .es-shell main [role=tablist]{max-width:100%;overflow:auto;justify-content:flex-start}
+ .es-cards table,.es-cards tbody{display:block;width:100%}
+ .es-cards thead{display:none}
+ .es-cards tr{display:flex;flex-wrap:wrap;gap:5px 14px;padding:14px;align-items:center}
+ .es-cards td{display:block;padding:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+ .es-cards td:first-child{width:100%;font-size:16px;margin-bottom:3px}
+ .es-cards td:not(:first-child):before{content:attr(data-label);font-size:11px;color:#607775;display:block}
+ .es-shell main .grid-cols-7>div{min-width:0;overflow:hidden}
+}
+@media print{body:has(#bon-tisk) *{visibility:hidden}#bon-tisk,#bon-tisk *{visibility:visible!important}#bon-tisk{position:fixed;inset:30px;background:white;max-height:none;overflow:visible}}

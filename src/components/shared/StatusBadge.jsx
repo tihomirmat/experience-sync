@@ -33,7 +33,7 @@ export default function StatusBadge({ status, className = '' }) {
   const style = statusStyles[status] || 'bg-gray-50 text-gray-600 border-gray-200';
   return (
     <Badge variant="outline" className={cn('text-xs font-medium capitalize border', style, className)}>
-      {status?.replace(/_/g, ' ')}
+      {({active:"Aktivno",confirmed:"Potrjeno",completed:"Opravljeno",pending:"Čaka",cancelled:"Odpovedano",paid:"Plačano",sent:"Poslano",draft:"Osnutek",open:"Odprto",closed:"Zaprto",archived:"Arhivirano",no_show:"Neudeležba",void:"Stornirano",failed:"Napaka",received:"Prejeto"})[status] || status?.replace(/_/g," ")}
     </Badge>
   );
 }
