@@ -19,6 +19,7 @@ const FOLDER_MAP = {
 export default function Email() {
   const { currentTenant } = useTenant();
   const tenantId = currentTenant?.id;
+  const [showFolders, setShowFolders] = useState(false);
   const [activeFolder, setActiveFolder] = useState('inbox');
   const [selectedEmail, setSelectedEmail] = useState(null);
   const [composing, setComposing] = useState(false);
@@ -35,7 +36,7 @@ export default function Email() {
     queryFn: () => base44.entities.EmailConnection.filter({ tenant_id: tenantId }),
     enabled: !!tenantId,
   });
-  const activeConnection = connections.find(c => c.status === 'active');
+  const activeConnection = connections.find(c => c.status === 'active' && c.provider === 'resend' && c.from_email);
 
   const folderEmails = allMessages.filter(e => {
     if (activeFolder === 'inbox') return e.folder === 'inbox' || (!e.folder && e.direction === 'inbound');
@@ -71,20 +72,21 @@ export default function Email() {
         <p className="text-xs text-gray-600">📬 Avtomatske email sekvence po rezervaciji</p>
         <Link to="/EmailSequences" className="text-xs font-medium text-[#1a5c38] hover:underline">Upravljaj sekvence →</Link>
       </div>
-    <div className="flex flex-1 overflow-hidden">
+    <button className="xl:hidden border-b bg-white px-4 py-2 text-left text-sm text-blue-700" onClick={() => {setShowFolders(!showFolders);setSelectedEmail(null);setComposing(false);}}>{showFolders ? 'Nazaj na sporočila' : 'Mape'}</button>
+    <div className="flex flex-1 overflow-hidden min-h-0">
       {/* Left: Folders */}
-      <div className="w-[200px] shrink-0 border-r border-gray-100 bg-white overflow-y-auto">
+      <div className={`${showFolders ? 'block' : 'hidden'} xl:block w-full xl:w-[200px] shrink-0 border-r border-gray-100 bg-white overflow-y-auto`}>
         <EmailFolderList
           tenantId={tenantId}
           activeFolder={activeFolder}
-          onFolderChange={(f) => { setActiveFolder(f); setSelectedEmail(null); }}
+          onFolderChange={(f) => { setActiveFolder(f); setSelectedEmail(null); setShowFolders(false); setComposing(false); }}
           emailConnection={activeConnection}
           unreadCount={unreadCount}
         />
       </div>
 
       {/* Middle: Email list */}
-      <div className="w-[340px] shrink-0 bg-white overflow-hidden">
+      <div className={`${showFolders || composing || selectedEmail ? 'hidden' : 'block'} xl:block w-full xl:w-[340px] shrink-0 bg-white overflow-hidden`}>
         <EmailList
           emails={folderEmails}
           isLoading={isLoading}
@@ -95,7 +97,7 @@ export default function Email() {
       </div>
 
       {/* Right: Detail or Compose */}
-      <div className="flex-1 bg-white overflow-hidden">
+      <div className={`${composing || selectedEmail ? 'block' : 'hidden'} xl:block flex-1 min-w-0 bg-white overflow-hidden`}>
         {composing ? (
           <EmailCompose
             tenantId={tenantId}

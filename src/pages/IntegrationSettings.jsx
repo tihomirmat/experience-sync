@@ -112,8 +112,8 @@ export default function IntegrationSettings() {
       )}
 
       {currentTenant && (
-        <Tabs defaultValue="company">
-          <TabsList className="bg-gray-100/70 mb-6 flex-wrap">
+        <Tabs defaultValue={new URLSearchParams(window.location.search).get('tab') === 'email' ? 'email' : 'company'}>
+          <TabsList className="bg-gray-100/70 mb-6 flex-wrap h-auto justify-start">
             <TabsTrigger value="company">Company</TabsTrigger>
             <TabsTrigger value="hub">Hub Connection</TabsTrigger>
             <TabsTrigger value="invoicing">Invoicing</TabsTrigger>
