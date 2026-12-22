@@ -20,7 +20,8 @@ export default async function(req) {
 
     let body = {};
     try { body = await req.json(); } catch { /* ignore */ }
-    const slug = typeof body?.slug === 'string' ? body.slug.trim().slice(0,100) : '';
+    const slug = typeof body?.slug === 'string' ? body.slug.trim() : '';
+    if (slug.length > 100) fail(400, 'Invalid experience link');
     if (!slug) return Response.json({ error: 'slug required' }, { status: 400 });
 
     const exps = await base44.asServiceRole.entities.Experience.filter({ booking_slug: slug, status: 'active' });
