@@ -230,6 +230,14 @@ try{
  await test('customer visits linked to reservation',async()=>{
    await nav('/Customers');await page.getByText('Telefon Test',{exact:true}).first().click();await page.getByRole('tab',{name:'Obiski'}).click();await page.getByRole('dialog').getByRole('link').filter({hasText:'Testni izlet'}).first().click();await page.getByText('Podrobnosti rezervacije').waitFor();
  });
+ await test('group proposal print and booking draft do not issue an invoice',async()=>{
+   records.GroupOffer=[{tenant_id:'t1',id:'offer1',inquiry_id:'q1',offer_number:'QA-TEST-1',experience_title:'Testni izlet',experience_id:'e1',status:'accepted',group_size:2,total_price:50,price_per_person:25,currency:'EUR',contact_name:'Skupina Test',contact_email:'test@example.invalid',proposed_date:'2032-03-21'}];
+   const before=records.Booking.length, docs=records.Invoice.length;
+   await nav('/Groups');await page.getByRole('tab',{name:'Ponudbe'}).click();await page.getByText('QA-TEST-1',{exact:true}).first().click();
+   const opened=page.waitForEvent('popup');await btn('Generiraj PDF').click();const popup=await opened;await popup.getByText('QA-TEST-1',{exact:true}).first().waitFor({timeout:3500});assert((await popup.locator('body').innerText()).includes('Skupina Test'));await popup.close();
+   await page.getByRole('link',{name:'Preglej in pripravi rezervacijo'}).click();await page.getByLabel('Ime gosta').waitFor();
+   assert.equal(await page.getByLabel('Ime gosta').inputValue(),'Skupina Test');assert.equal(records.Booking.length,before);assert.equal(records.Invoice.length,docs);
+ });
  await test('new provider with no previous membership',async()=>{
   Object.assign(current,{id:'newUser',role:'user',email:'new@example.invalid'});await nav('/');
   await page.getByLabel('Naziv ponudnika').fill('Nova kmetija');await btn('Začni 30-dnevni preizkus').click();
