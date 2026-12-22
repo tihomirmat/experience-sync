@@ -1,17 +1,22 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.70';
+import { identity, authorize, asError, validId } from '../../shared/access.ts';
 
-Deno.serve(async (req) => {
+export default async function(req) {
+  try {
   const base44 = createClientFromRequest(req);
-  const user = await base44.auth.me();
+  const user = await identity(base44);
+    const db = base44.asServiceRole.entities;
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { external_document_id, lang } = await req.json();
+  const { external_document_id, lang } = await req.json().catch(() => ({}));
+  if (!validId(external_document_id)) return Response.json({error:'Invalid id'},{status:400});
   if (!external_document_id) return Response.json({ error: 'external_document_id required' }, { status: 400 });
 
-  const extDoc = await base44.entities.ExternalDocument.get(external_document_id);
+  const extDoc = await db.ExternalDocument.get(external_document_id);
   if (!extDoc) return Response.json({ error: 'External document not found' }, { status: 404 });
 
-  const connections = await base44.entities.InvoicingConnection.filter({
+  await authorize(db,user,extDoc.tenant_id,['owner','admin','accountant']);
+  const connections = await db.InvoicingConnection.filter({
     tenant_id: extDoc.tenant_id,
     provider_id: extDoc.provider_id,
   });
@@ -60,10 +65,10 @@ Deno.serve(async (req) => {
   const pdfUrl = uploadRes?.file_url;
 
   if (pdfUrl) {
-    await base44.entities.ExternalDocument.update(external_document_id, { pdf_url: pdfUrl });
+    await db.ExternalDocument.update(external_document_id, { pdf_url: pdfUrl });
   }
 
-  await base44.entities.ProviderEvent.create({
+  await db.ProviderEvent.create({
     tenant_id: extDoc.tenant_id,
     invoice_id: extDoc.invoice_id,
     external_document_id: extDoc.id,
@@ -73,4 +78,5 @@ Deno.serve(async (req) => {
   });
 
   return Response.json({ pdf_url: pdfUrl });
-});
+  } catch (error) { return asError(error); }
+}

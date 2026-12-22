@@ -1,17 +1,22 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.70';
+import { identity, authorize, asError, validId } from '../../shared/access.ts';
 
-Deno.serve(async (req) => {
+export default async function(req) {
+  try {
   const base44 = createClientFromRequest(req);
-  const user = await base44.auth.me();
+  const user = await identity(base44);
+    const db = base44.asServiceRole.entities;
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { connection_id } = await req.json();
+  const { connection_id } = await req.json().catch(() => ({}));
+  if (!validId(connection_id)) return Response.json({error:'Invalid id'},{status:400});
   if (!connection_id) return Response.json({ error: 'connection_id required' }, { status: 400 });
 
   let connection;
-  try { connection = await base44.entities.InvoicingConnection.get(connection_id); } catch { /* not found */ }
+  try { connection = await db.InvoicingConnection.get(connection_id); } catch { /* not found */ }
   if (!connection) return Response.json({ error: 'Connection not found' }, { status: 404 });
 
+  await authorize(db,user,connection.tenant_id,['owner','admin']);
   let creds = {};
   try { creds = JSON.parse(connection.credentials_enc || '{}'); } catch {}
 
@@ -39,13 +44,13 @@ Deno.serve(async (req) => {
     message = ok ? 'Connected to Čebelca successfully' : `Čebelca returned ${res.status}`;
   }
 
-  await base44.entities.InvoicingConnection.update(connection_id, {
+  await db.InvoicingConnection.update(connection_id, {
     status: ok ? 'active' : 'error',
     last_healthcheck_at: new Date().toISOString(),
     last_error: ok ? null : message,
   });
 
-  await base44.entities.ProviderEvent.create({
+  await db.ProviderEvent.create({
     tenant_id: connection.tenant_id,
     provider_id: connection.provider_id,
     action: 'healthcheck',
@@ -54,4 +59,5 @@ Deno.serve(async (req) => {
   });
 
   return Response.json({ ok, message });
-});
+  } catch (error) { return asError(error); }
+}
