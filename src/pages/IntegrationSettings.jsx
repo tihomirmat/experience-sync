@@ -22,6 +22,7 @@ export default function IntegrationSettings() {
   const { currentTenant, refreshTenants } = useTenant();
   const tenantId = currentTenant?.id;
   const queryClient = useQueryClient();
+  const [company,setCompany]=useState(/** @type {Record<string,any>} */ ({}));
   const [showTenantForm, setShowTenantForm] = useState(false);
   const [tenantForm, setTenantForm] = useState(/** @type {Record<string, any>} */ ({}));
 
@@ -77,7 +78,8 @@ export default function IntegrationSettings() {
 
   const updateTenantMutation = useMutation({
     mutationFn: /** @param {Record<string, any>} data */ (data) => base44.entities.Tenant.update(tenantId, data),
-    onSuccess: () => { refreshTenants(); toast.success('Settings saved'); },
+    onSuccess: () => { refreshTenants(); toast.success('Nastavitve so shranjene.'); },
+    onError:()=>toast.error('Shranjevanje ni uspelo. Preverite vnos.'),
   });
 
   const saveHubMutation = useMutation({
@@ -91,7 +93,7 @@ export default function IntegrationSettings() {
 
   return (
     <div>
-      <PageHeader title="Settings" subtitle="Manage company, integrations, and invoicing" />
+      <PageHeader title="Nastavitve" subtitle="Podjetje, povezave in izdaja računov" />
 
       {/* No Company State */}
       {!currentTenant && (
@@ -112,36 +114,28 @@ export default function IntegrationSettings() {
       {currentTenant && (
         <Tabs defaultValue={new URLSearchParams(window.location.search).get('tab') === 'email' ? 'email' : 'company'}>
           <TabsList className="bg-gray-100/70 mb-6 flex-wrap h-auto justify-start">
-            <TabsTrigger value="company">Company</TabsTrigger>
-            <TabsTrigger value="hub">Hub Connection</TabsTrigger>
-            <TabsTrigger value="invoicing">Invoicing</TabsTrigger>
-            <TabsTrigger value="providers">Invoicing Providers</TabsTrigger>
-            <TabsTrigger value="email">Email nastavitve</TabsTrigger>
-            <TabsTrigger value="templates">Email predloge</TabsTrigger>
-            <TabsTrigger value="sequences">Email sekvence</TabsTrigger>
+            <TabsTrigger value="company">Podjetje</TabsTrigger>
+            <TabsTrigger value="hub">Prodajne poti</TabsTrigger>
+            <TabsTrigger value="invoicing">Računi</TabsTrigger>
+            <TabsTrigger value="providers">Ponudniki računov</TabsTrigger>
+            <TabsTrigger value="email">E-pošta</TabsTrigger>
+            <TabsTrigger value="templates">Predloge</TabsTrigger>
+            <TabsTrigger value="sequences">Zaporedja</TabsTrigger>
           </TabsList>
 
           {/* Company Settings */}
           <TabsContent value="company">
             <Card className="border-0 shadow-sm max-w-2xl">
               <CardHeader>
-                <CardTitle className="text-base">Company Details</CardTitle>
-                <CardDescription>Your tour operator company information</CardDescription>
+                <CardTitle className="text-base">Podatki podjetja</CardTitle>
+                <CardDescription>Ti podatki se uporabljajo tudi na ponudbah.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5"><Label>Company Name</Label>
-                    <Input value={currentTenant.name || ''} disabled /></div>
-                  <div className="space-y-1.5"><Label>Country</Label>
-                    <Input value={currentTenant.country_code || ''} disabled /></div>
+                <div className="grid sm:grid-cols-2 gap-4">
+                 {Object.entries({name:'Naziv podjetja',country_code:'Oznaka države',vat_id:'Davčna številka',address_line1:'Naslov',zip:'Poštna številka',city:'Kraj'}).map(([field,label])=><label key={field} className="text-sm space-y-1.5"><span>{label}</span><Input maxLength={field==='country_code'?2:120} value={company[field]??currentTenant[field]??''} onChange={e=>setCompany({...company,[field]:e.target.value})}/></label>)}
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5"><Label>VAT ID</Label>
-                    <Input value={currentTenant.vat_id || ''} disabled /></div>
-                  <div className="space-y-1.5"><Label>Timezone</Label>
-                    <Input value={currentTenant.timezone || 'Europe/Ljubljana'} disabled /></div>
-                </div>
-                <p className="text-xs text-gray-400">Contact support to update core company fields.</p>
+                <p className="text-sm">Časovni pas · {currentTenant.timezone||'Europe/Ljubljana'}</p>
+                <Button disabled={!Object.keys(company).length||!(company.name??currentTenant.name)?.trim()||updateTenantMutation.isPending} onClick={()=>updateTenantMutation.mutate(company)}>Shrani podatke</Button>
               </CardContent>
             </Card>
           </TabsContent>
@@ -150,8 +144,8 @@ export default function IntegrationSettings() {
           <TabsContent value="hub">
             <Card className="border-0 shadow-sm max-w-2xl">
               <CardHeader>
-                <CardTitle className="text-base">Distribution Hub</CardTitle>
-                <CardDescription>Connect to Bókun or FareHarbor for booking and availability sync</CardDescription>
+                <CardTitle className="text-base">Prodajne poti</CardTitle>
+                <CardDescription>Povezava z Bókun ali FareHarbor</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 {hubConnections.length > 0 && (
@@ -183,7 +177,7 @@ export default function IntegrationSettings() {
                 <div className="space-y-1.5"><Label>Base URL</Label>
                   <Input value={hubForm.base_url || ''} onChange={e => setHubForm({...hubForm, base_url: e.target.value})} placeholder="https://api.bokun.io" /></div>
                 <Button onClick={() => saveHubMutation.mutate(hubForm)} disabled={saveHubMutation.isPending} className="gap-2">
-                  <Save className="w-4 h-4" /> Save Connection
+                  <Save className="w-4 h-4" /> Shrani povezavo
                 </Button>
               </CardContent>
             </Card>
@@ -193,27 +187,27 @@ export default function IntegrationSettings() {
           <TabsContent value="invoicing">
             <Card className="border-0 shadow-sm max-w-2xl">
               <CardHeader>
-                <CardTitle className="text-base">Invoice Settings</CardTitle>
-                <CardDescription>Configure invoice numbering, VAT, and defaults</CardDescription>
+                <CardTitle className="text-base">Nastavitve računov</CardTitle>
+                <CardDescription>Številčenje, DDV in valuta</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5"><Label>Invoice Prefix</Label>
+                  <div className="space-y-1.5"><Label>Predpona računa</Label>
                     <Input value={invoiceSettings.invoice_prefix || ''} onChange={e => setInvoiceSettings({...invoiceSettings, invoice_prefix: e.target.value})} placeholder="e.g. JA-2026-" /></div>
-                  <div className="space-y-1.5"><Label>Default VAT Rate (%)</Label>
+                  <div className="space-y-1.5"><Label>Privzeta stopnja DDV (%)</Label>
                     <Input type="number" step="0.1" value={((invoiceSettings.default_vat_rate || 0) * 100).toFixed(1)} onChange={e => setInvoiceSettings({...invoiceSettings, default_vat_rate: (parseFloat(e.target.value) || 0) / 100})} /></div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5"><Label>VAT Mode</Label>
+                  <div className="space-y-1.5"><Label>Prikaz DDV</Label>
                     <Select value={invoiceSettings.vat_mode || 'included'} onValueChange={v => setInvoiceSettings({...invoiceSettings, vat_mode: v})}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="included">Prices include VAT</SelectItem>
-                        <SelectItem value="excluded">Prices exclude VAT</SelectItem>
+                        <SelectItem value="included">Cene vključujejo DDV</SelectItem>
+                        <SelectItem value="excluded">Cene brez DDV</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-1.5"><Label>Currency</Label>
+                  <div className="space-y-1.5"><Label>Valuta</Label>
                     <Select value={invoiceSettings.default_currency || 'EUR'} onValueChange={v => setInvoiceSettings({...invoiceSettings, default_currency: v})}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -225,7 +219,7 @@ export default function IntegrationSettings() {
                   </div>
                 </div>
                 <Button onClick={() => updateTenantMutation.mutate(invoiceSettings)} disabled={updateTenantMutation.isPending} className="gap-2">
-                  <Save className="w-4 h-4" /> Save Invoice Settings
+                  <Save className="w-4 h-4" /> Shrani nastavitve računov
                 </Button>
               </CardContent>
             </Card>
@@ -234,7 +228,7 @@ export default function IntegrationSettings() {
           <TabsContent value="providers">
             <div className="space-y-4 max-w-2xl">
               <div className="mb-2">
-                <h3 className="text-sm font-semibold">Invoicing Providers</h3>
+                <h3 className="text-sm font-semibold">Ponudniki računov</h3>
                 <p className="text-xs text-gray-500 mt-0.5">Connect Quibi or Čebelca to issue and fiscalize invoices directly from the app. Toggle "Default" to pick which provider is used by default on invoice actions.</p>
               </div>
               {['quibi', 'cebelca'].map(pid => (
@@ -278,9 +272,9 @@ export default function IntegrationSettings() {
                 <Input value={tenantForm.vat_id || ''} onChange={e => setTenantForm({...tenantForm, vat_id: e.target.value})} placeholder="SI12345678" /></div>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5"><Label>Invoice Prefix</Label>
+              <div className="space-y-1.5"><Label>Predpona računa</Label>
                 <Input value={tenantForm.invoice_prefix || ''} onChange={e => setTenantForm({...tenantForm, invoice_prefix: e.target.value})} placeholder="JA-2026-" /></div>
-              <div className="space-y-1.5"><Label>Default VAT Rate (%)</Label>
+              <div className="space-y-1.5"><Label>Privzeta stopnja DDV (%)</Label>
                 <Input type="number" step="0.1" value={((tenantForm.default_vat_rate || 0) * 100).toFixed(1)} onChange={e => setTenantForm({...tenantForm, default_vat_rate: (parseFloat(e.target.value) || 0) / 100})} /></div>
             </div>
           </div>
