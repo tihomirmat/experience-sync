@@ -67,15 +67,15 @@ try{
    await page.keyboard.press('Escape');
  });
  await test('role switch',async()=>{
-   await nav('/Bookings');await btn('Test Tours').click();
+   await nav('/Bookings');await page.locator('button').filter({hasText:'Test Tours'}).click();
    await page.getByRole('menuitem').filter({hasText:'Test Finance'}).click();
    assert(await btn('Nova rezervacija').isDisabled());
    assert.equal(await page.locator('nav').getByText('Nastavitve',{exact:true}).count(),0);
-   await btn('Test Finance').click();await page.getByRole('menuitem').filter({hasText:'Test Tours'}).click();
+   await page.locator('button').filter({hasText:'Test Finance'}).click();await page.getByRole('menuitem').filter({hasText:'Test Tours'}).click();
    assert(await btn('Nova rezervacija').isEnabled());
  });
  await page.setViewportSize({width:390,height:844});
- await test('mobile menu',async()=>{await nav('/');await btn('Odpri meni').click();await page.getByRole('dialog').getByRole('link',{name:'Rezervacije',exact:true}).click();await btn('Nova rezervacija').waitFor()});
+ await test('mobile menu',async()=>{await nav('/');await page.screenshot({path:'/tmp/es-home.png'});await btn('Odpri meni').click();await page.getByRole('dialog').getByRole('link',{name:'Rezervacije',exact:true}).click();await btn('Nova rezervacija').waitFor()});
  await test('guest in SL and EN',async()=>{
    await nav('/Book?exp=qa');
    assert((await body()).includes('Testni izlet')); assert((await body()).includes('10:30')); assert.equal(await page.locator('nav').count(),0);
@@ -133,7 +133,7 @@ try{
  });
  await test('date and price validation followed by calendar entry',async()=>{
    await nav('/CalendarDepartures');await btn('Dodaj termin').click();
-   await page.getByRole('dialog').getByRole('combobox').click();await page.getByRole('option').first().click();
+   await page.getByRole('dialog').getByRole('combobox').first().click();await page.getByRole('option').first().click();
    const dialog=page.getByRole('dialog');
    await dialog.locator('input').nth(0).fill('2032-01-03T11:00');
    await dialog.locator('input').nth(1).fill('2032-01-03T10:00');
@@ -153,6 +153,54 @@ try{
    assert((await body()).includes('Nazaj na sporočila'));
    await btn('Nazaj na sporočila').click();
    assert(await btn('Mape').isVisible());
+ });
+ await test('mobile navigation and layout',async()=>{
+   for (const width of [320,390]){
+    await page.setViewportSize({width,height:780});
+    for(const route of ['Dashboard','Bookings','CalendarDepartures','Experiences','Customers','Invoices?view=finance','IntegrationSettings','Bookings?view=queue','Bookings?view=drafts','CalendarDepartures?view=schedule','Experiences?view=shop','IntegrationSettings?view=plan','IntegrationSettings?view=team','IntegrationSettings?view=messages','Invoices?view=vouchers']){
+     await nav('/'+route);
+     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth&&document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth+1),true,'overflow '+width+' '+route);
+     assert((await page.locator('main').innerText()).trim().length>8);
+     if(route.endsWith('view=plan')){assert((await body()).includes('9,90 €')&&(await body()).includes('19 €'));}
+    }
+   }
+ });
+ await test('mobile plus menu and booking shortcut',async()=>{
+  await nav('/');await btn('Hitri vnos').click();await page.getByRole('link',{name:'Nova rezervacija'}).click();await page.getByRole('dialog').getByText('Ime gosta').waitFor();
+  assert(await btn('Ustvari').isDisabled());await page.keyboard.press('Escape');
+ });
+ await test('phone booking on mobile prefilled with time and price',async()=>{
+   const d=records.Departure[2];await nav('/Bookings?new=1&exp=e1&dep='+d.id);
+   await page.getByLabel('Ime gosta').fill('Telefon Test');await page.getByLabel('Telefon',{exact:true}).fill('041000000');
+   assert.equal(await page.getByLabel('Skupaj',{exact:true}).inputValue(),'38');
+   await page.getByRole('dialog').getByRole('combobox').last().click();await page.getByRole('option',{name:'Po telefonu'}).click();
+   await page.getByLabel('Takoj potrdi in zasedi mesta').check();await btn('Ustvari').click();
+   await page.getByRole('dialog').waitFor({state:'hidden'});assert.equal(d.capacity_remaining,4);assert.equal(records.Booking.at(-1).source_channel,'phone');
+ });
+ await test('weekly schedule stays at same local time after DST',async()=>{
+   await nav('/CalendarDepartures?new=1');const dialog=page.getByRole('dialog');
+   await dialog.getByRole('combobox').first().click();await page.getByRole('option').first().click();
+   await dialog.locator('input').nth(0).fill('2032-03-21T11:00');
+   await dialog.locator('input').nth(1).fill('2032-03-21T12:00');
+   await dialog.locator('input').nth(2).fill('6');
+   await dialog.getByLabel('Ponavljanje').selectOption('7');
+   await dialog.getByLabel('Število terminov skupaj').fill('3');
+   await btn('Ustvari termine').click();await dialog.waitFor({state:'hidden'});
+   assert.deepEqual(records.Departure.slice(-3).map(d=>d.start_at),['2032-03-21T10:00:00.000Z','2032-03-28T09:00:00.000Z','2032-04-04T09:00:00.000Z']);
+ });
+ await test('shop, directory and back link',async()=>{
+   await nav('/Experiences?view=shop');await page.getByLabel('Naslov ponudnika').fill('qa-tours');await btn('Shrani nastavitve').click();
+   await btn('Kopiraj kodo za WordPress').waitFor();await nav('/Book?ponudnik=qa-tours');
+   assert((await body()).includes('Testni izlet'));await page.getByRole('link',{name:'Preveri termine'}).click();await page.getByRole('link',{name:'← Vsa doživetja'}).waitFor();
+ });
+ await test('mobile save expense and accounting export',async()=>{
+  await nav('/Invoices?view=finance&new=1');await page.getByLabel('Opis stroška').fill('Prevoz');await page.getByLabel('Znesek (€)').fill('14.65');await btn('Shrani strošek').click();
+  await page.getByText('Prevoz',{exact:true}).waitFor();assert.equal(records.ExpenseLog[0].amount,14.65);
+  const event=page.waitForEvent('download');await btn('Izvozi CSV').click();assert((await event).suggestedFilename().endsWith('-EUR.csv'));
+ });
+ await test('voucher and redeem once',async()=>{
+   await nav('/Invoices?view=vouchers');await page.getByLabel('Vrednost (€)').fill('32');await page.getByLabel('Velja do').fill('2033-05-01');await btn('Ustvari bon').click();
+   page.once('dialog',d=>d.accept());await btn('Unovči').click();await page.getByText(/Unovčen/).first().waitFor();assert.equal(records.GiftVoucher[0].state,'used');
  });
  await test('guest with missing link',async()=>{await nav('/Book');assert((await body()).includes('Doživetje ni bilo najdeno'))});
  assert.equal(errors.length,0);assert.equal(problems.length,0);
