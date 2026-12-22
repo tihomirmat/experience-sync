@@ -26,4 +26,3 @@ Za okolja brez sistemskih pisav ali NSS nastavite FONTCONFIG_PATH in LD_LIBRARY_
 ## Obseg
 
 28 preverjanj strežniških funkcij uporablja simulirano podatkovno zbirko. 34 preverjanj v Chromiumu uporablja zgrajeno različico aplikacije in iste funkcije z ločenimi testnimi podatki. Preizkus sočasnosti preveri obnašanje pri simuliranem atomarnem zapisu. Delovanje zaklepanja v podatkovni zbirki Base44 in zunanjih storitev zahteva ločeno preverjanje v testnem okolju.
-
