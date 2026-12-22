@@ -36,7 +36,7 @@ await page.route('**/*',async route=>{
  if(url.origin===site && req.resourceType()==='document')return route.fulfill({path:resolve('dist/index.html')});
  return route.abort();
 });
-const nav=async(path)=>{await page.goto(site+path,{waitUntil:'domcontentloaded'});await page.waitForTimeout(540);};
+const nav=async(path)=>{await page.goto(site+path,{waitUntil:'domcontentloaded'});await page.waitForTimeout(350);};
 const body=async()=>await page.locator('body').innerText();
 const btn=name=>page.getByRole('button',{name,exact:true});
 let passed=0;
@@ -67,11 +67,11 @@ try{
    await page.keyboard.press('Escape');
  });
  await test('role switch',async()=>{
-   await nav('/Bookings');await page.locator('button').filter({hasText:'Test Tours'}).click();
+   await nav('/Bookings');await btn('Test Tours').click();
    await page.getByRole('menuitem').filter({hasText:'Test Finance'}).click();
    assert(await btn('Nova rezervacija').isDisabled());
    assert.equal(await page.locator('nav').getByText('Nastavitve',{exact:true}).count(),0);
-   await page.locator('button').filter({hasText:'Test Finance'}).click();await page.getByRole('menuitem').filter({hasText:'Test Tours'}).click();
+   await btn('Test Finance').click();await page.getByRole('menuitem').filter({hasText:'Test Tours'}).click();
    assert(await btn('Nova rezervacija').isEnabled());
  });
  await page.setViewportSize({width:390,height:844});
