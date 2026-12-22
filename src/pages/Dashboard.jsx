@@ -1,229 +1,48 @@
-import { allRows } from '@/lib/operations';
 import React from 'react';
-import { base44 } from '@/api/workspace';
-import { useQuery } from '@tanstack/react-query';
-import { useTenant } from '../components/shared/TenantContext';
-import PageHeader from '../components/shared/PageHeader';
-import StatCard from '../components/shared/StatCard';
-import StatusBadge from '../components/shared/StatusBadge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Link } from 'react-router-dom';
-import { createPageUrl } from '../utils';
-import { 
-  Inbox, FileText, Users, TrendingUp, ArrowRight,
-  DollarSign, ShoppingBag, AlertTriangle
-} from 'lucide-react';
-import { format, subMonths, getMonth, getYear } from 'date-fns';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-
-export default function Dashboard() {
-  const { currentTenant, loading: tenantLoading } = useTenant();
-  const tenantId = currentTenant?.id;
-
-  const { data: bookings = [], isLoading: bookingsLoading } = useQuery({
-    queryKey: ['bookings', tenantId],
-    queryFn: () => allRows('Booking', tenantId, '-created_date'),
-    enabled: !!tenantId,
-  });
-
-  const { data: invoices = [] } = useQuery({
-    queryKey: ['invoices', tenantId],
-    queryFn: () => allRows('Invoice', tenantId, '-created_date'),
-    enabled: !!tenantId,
-  });
-
-  const { data: alerts = [] } = useQuery({
-    queryKey: ['alerts', tenantId],
-    queryFn: () => base44.entities.Alert.filter({ tenant_id: tenantId, resolved: false }, '-created_date', 10),
-    enabled: !!tenantId,
-  });
-
-  const { data: customers = [] } = useQuery({
-    queryKey: ['customers-count', tenantId],
-    queryFn: () => allRows('Customer', tenantId),
-    enabled: !!tenantId,
-  });
-
-  if (tenantLoading) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-8 w-48" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-32" />)}
-        </div>
-      </div>
-    );
-  }
-
-  if (!currentTenant) {
-    return (
-      <div className="flex flex-col items-center justify-center py-24">
-        <div className="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center mb-4">
-          <ShoppingBag className="w-8 h-8 text-blue-400" />
-        </div>
-        <h2 className="text-xl font-semibold mb-2">Welcome to Experience Sync</h2>
-        <p className="text-gray-500 mb-6 text-center max-w-md">
-          Create your first tenant to get started with managing experiences, bookings, and invoicing.
-        </p>
-        <Link 
-          to={createPageUrl('IntegrationSettings')}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
-        >
-          Get Started <ArrowRight className="w-4 h-4" />
-        </Link>
-      </div>
-    );
-  }
-
-  const totalRevenue = bookings.filter(b => b.status === 'confirmed' || b.status === 'completed')
-    .reduce((sum, b) => sum + (b.gross_total || 0), 0);
-  const confirmedBookings = bookings.filter(b => b.status === 'confirmed').length;
-  const pendingInvoices = invoices.filter(i => i.status === 'draft' || i.status === 'sent').length;
-
-  // Simple channel chart data
-  const channelData = bookings.reduce((acc, b) => {
-    const ch = b.channel || 'direct';
-    acc[ch] = (acc[ch] || 0) + 1;
-    return acc;
-  }, {});
-  const chartData = Object.entries(channelData).map(([name, count]) => ({ name, count }));
-
-  const recentBookings = bookings.slice(0, 5);
-
-  // Mini 6-month revenue chart
-  const now = new Date();
-  const last6Months = Array.from({ length: 6 }, (_, i) => {
-    const d = subMonths(now, 5 - i);
-    const m = getMonth(d);
-    const y = getYear(d);
-    const MONTHS = ['Jan','Feb','Mar','Apr','Maj','Jun','Jul','Avg','Sep','Okt','Nov','Dec'];
-    return { name: MONTHS[m], month: m, year: y };
-  });
-  const miniChartData = last6Months.map(({ name, month, year }) => {
-    const gross = bookings
-      .filter(b => {
-        if (!b.departure_date) return false;
-        const d = new Date(b.departure_date);
-        return getMonth(d) === month && getYear(d) === year && (b.status === 'confirmed' || b.status === 'completed');
-      })
-      .reduce((s, b) => s + (b.gross_total || 0), 0);
-    return { name, gross };
-  });
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <PageHeader 
-          title={`Good ${new Date().getHours() < 12 ? 'morning' : 'afternoon'}`}
-          subtitle={`${currentTenant.name} · ${format(new Date(), 'EEEE, MMM d, yyyy')}`}
-        />
-        <Link
-          to="/Analytics"
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a5c38] text-white rounded-lg text-sm font-medium hover:bg-[#1a5c38]/90 transition-colors shrink-0"
-        >
-          <TrendingUp className="w-4 h-4" /> 📊 Odpri analitiko
-        </Link>
-      </div>
-
-      {/* Alerts */}
-      {alerts.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-medium text-amber-800">{alerts.length} active alert{alerts.length > 1 ? 's' : ''}</p>
-            <p className="text-xs text-amber-600 mt-0.5">{alerts[0]?.message}</p>
-          </div>
-          <Link to={createPageUrl('Monitoring')} className="ml-auto text-xs text-amber-700 hover:underline shrink-0">
-            View all
-          </Link>
-        </div>
-      )}
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Revenue" value={`€${totalRevenue.toLocaleString('de-DE', { minimumFractionDigits: 2 })}`} icon={DollarSign} color="green" />
-        <StatCard title="Bookings" value={confirmedBookings} icon={Inbox} color="blue" />
-        <StatCard title="Customers" value={customers.length} icon={Users} color="purple" />
-        <StatCard title="Open Invoices" value={pendingInvoices} icon={FileText} color="amber" />
-      </div>
-
-      {/* Mini Revenue Chart */}
-      <Card className="border-0 shadow-sm">
-        <CardHeader className="pb-2 flex flex-row items-center justify-between">
-          <CardTitle className="text-base font-medium">Bruto prihodek v zadnjih 6 mesecih</CardTitle>
-          <Link to="/Analytics" className="text-xs text-[#1a5c38] hover:underline font-medium">Vsa analitika →</Link>
-        </CardHeader>
-        <CardContent>
-          <ResponsiveContainer width="100%" height={160}>
-            <BarChart data={miniChartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-              <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 10 }} tickFormatter={v => `€${(v/1000).toFixed(0)}k`} />
-              <Tooltip formatter={v => [`€${v.toLocaleString('de-DE', { minimumFractionDigits: 2 })}`, 'Bruto']} />
-              <Bar dataKey="gross" fill="#1a5c38" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Channel Mix */}
-        <Card className="lg:col-span-2 border-0 shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-medium">Booking Channels</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {chartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={240}>
-                <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#2563EB" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="flex items-center justify-center h-60 text-gray-400 text-sm">
-                No booking data yet
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Recent Bookings */}
-        <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2 flex flex-row items-center justify-between">
-            <CardTitle className="text-base font-medium">Recent Bookings</CardTitle>
-            <Link to={createPageUrl('Bookings')} className="text-xs text-blue-600 hover:underline">View all</Link>
-          </CardHeader>
-          <CardContent>
-            {bookingsLoading ? (
-              <div className="space-y-3">
-                {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-10" />)}
-              </div>
-            ) : recentBookings.length > 0 ? (
-              <div className="space-y-3">
-                {recentBookings.map(b => (
-                  <div key={b.id} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{b.customer_name || 'Guest'}</p>
-                      <p className="text-xs text-gray-400 truncate">{b.experience_title}</p>
-                    </div>
-                    <div className="text-right shrink-0 ml-3">
-                      <StatusBadge status={b.status} />
-                      <p className="text-xs text-gray-400 mt-1">€{(b.gross_total || 0).toFixed(2)}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-gray-400 text-center py-8">No bookings yet</p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
+import { CalendarDays,ChevronRight,Clock3,Inbox,Users,Plus,Phone } from 'lucide-react';
+import { useTenant } from '@/components/shared/TenantContext';
+import { Stats,Breakdown,useSales } from '@/components/ops/Finance';
+import { Box,useRows,today,euro,dateSL,admin } from '@/components/ops/core';
+import { calculate,sales } from '@/components/ops/numbers';
+import { localTime } from '@/lib/operations';
+export default function Dashboard(){
+ const {currentTenant:t,userRole}=useTenant(),can=userRole!=='accountant';
+ const {bookings,expenses,payments,invoices,experiences,costs,loading,failed}=useSales();
+ const dep=useRows('Departure'),inq=useRows('GroupInquiry',can),wait=useRows('GuestQueue',can);
+ if(failed||[dep,inq,wait].some(x=>x.isError))return <Box title="Pregleda ni bilo mogoče naložiti"><button className="es-light" onClick={()=>location.reload()}>Osveži podatke</button></Box>;
+ if(loading||dep.isLoading||inq.isLoading||wait.isLoading)return <p role="status">Pripravljam pregled …</p>;
+ const day=today(t),month=day.slice(0,7),now=localTime(new Date().toISOString(),t.timezone);
+ const ds=(dep.data||[]).map(d=>({...d,local:localTime(d.start_at,t.timezone)})).sort((a,b)=>a.local.localeCompare(b.local));
+ const current=ds.filter(d=>d.local.startsWith(month)&&d.status!=='cancelled');
+ const capacity=current.reduce((s,d)=>s+(d.capacity_total||0),0),left=current.reduce((s,d)=>s+(d.capacity_remaining??d.capacity_total??0),0);
+ const upcoming=ds.filter(d=>d.status==='open'&&d.local>now);
+ const active=experiences.filter(e=>e.status==='active');
+ const available=upcoming.some(d=>active.some(e=>e.id===d.experience_id&&e.booking_slug)&&(d.capacity_remaining??d.capacity_total)>0);
+ const pending=bookings.filter(b=>b.status==='pending'),requests=(inq.data||[]).filter(r=>r.status==='new');
+ const ready=(wait.data||[]).filter(w=>w.status==='waiting'&&upcoming.some(d=>d.id===w.departure_id&&d.capacity_remaining>=w.pax));
+ const visits=sales(bookings).filter(b=>b.departure_date===day).sort((a,b)=>(a.departure_time||'').localeCompare(b.departure_time||''));
+ const people=visits.reduce((n,b)=>n+(b.total_pax||0),0);
+ const daily=calculate(bookings,expenses,payments,invoices,day),totals=calculate(bookings,expenses,payments,invoices,month);
+ const actions=[[Inbox,'Za potrditev',pending.length,'/Bookings?status=pending'],...(can?[[Users,'Nova povpraševanja',requests.length,'/Groups'],[Clock3,'Sproščena mesta za čakajoče',ready.length,'/Bookings?view=queue']]:[])];
+ const date=new Date(day+'T12:00');
+ return <div className="space-y-5">
+ <header className="flex flex-wrap gap-3 justify-between items-center"><div><p className="text-sm text-slate-500 first-letter:uppercase">{date.toLocaleDateString('sl-SI',{weekday:'long',day:'numeric',month:'long'})}</p><h1 className="text-3xl font-semibold tracking-tight">Danes pri vas</h1></div>
+ {can&&<Link className="es-btn" to="/Bookings?new=1"><Plus size={18}/>Rezervacija</Link>}</header>
+ {t.plan_state==='trial'&&admin(userRole)&&<Link className="block text-sm text-teal-800" to="/IntegrationSettings?view=plan">Preizkus do {dateSL(t.trial_end)} · Izberi paket →</Link>}
+ {can&&!available&&<div className="flex flex-wrap items-center justify-between gap-3 text-sm p-4 bg-amber-50 border border-amber-200 text-amber-950 rounded-2xl"><span>{!active.length?'Začnite s prvim doživetjem.':!active.some(e=>e.booking_slug)?'Za spletne rezervacije doživetju dodajte povezavo.':'Gostje trenutno ne morejo izbrati prostega termina.'}</span><Link className="font-semibold underline" to={!active.length?'/Experiences?new=1':!active.some(e=>e.booking_slug)?'/Experiences':'/CalendarDepartures?new=1'}>{!active.length?'Dodaj doživetje':!active.some(e=>e.booking_slug)?'Uredi doživetja':'Dodaj termin'} →</Link></div>}
+ <Stats values={[['Prihodi',visits.length],['Število gostov',people],['Vrednost obiskov',euro(daily.gross)],['Še za plačilo',euro(daily.open)]]}/>
+ <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr] items-start"><Box title="Današnji gostje">
+ {!visits.length&&<p className="text-sm text-slate-500 pb-4">Danes ni potrjenih obiskov.</p>}
+ {visits.map(b=><div key={b.id} className="border-t py-3 flex items-center gap-3"><Link to={'/Bookings?id='+b.id} className="flex-1 flex gap-3 items-center"><span className="font-semibold text-teal-800">{b.departure_time||'—'}</span><div><b className="font-medium">{b.customer_name} · {b.total_pax} os.</b><div className="text-sm text-slate-500">{b.experience_title}</div></div></Link>{b.customer_phone&&<a aria-label="Pokliči gosta" className="es-light" href={'tel:'+b.customer_phone}><Phone size={16}/></a>}</div>)}
+ <Link className="flex gap-2 text-sm text-teal-800 font-medium items-center pt-2" to="/CalendarDepartures?view=schedule"><CalendarDays size={17}/>Prihodnji termini <ChevronRight size={16}/></Link>
+ {upcoming.slice(0,3).map(d=><div className="mt-3 text-sm flex justify-between gap-3" key={d.id}><span>{dateSL(d.local)} · {d.local.slice(11)}<br/>{d.experience_title}</span><span className="text-teal-800 shrink-0">{d.capacity_remaining??d.capacity_total} prostih</span></div>)}
+ </Box>
+ <Box title="Za urediti">{actions.map(([Icon,label,n,url])=><Link className="flex items-center py-3 gap-3 border-t text-sm" key={url} to={url}><Icon size={18} className="text-teal-700"/><span className="flex-1">{label}</span><span className={'rounded-lg px-2 py-1 font-semibold '+(n?'bg-amber-100 text-amber-900':'bg-slate-50')}>{n}</span><ChevronRight size={16}/></Link>)}
+ {can&&<Link className="es-light w-full mt-2" to="/Bookings?view=drafts">Preglej sporočila gostom</Link>}</Box></div>
+ <div className="flex justify-between items-center"><h2 className="text-xl tracking-tight font-semibold first-letter:uppercase">{date.toLocaleDateString('sl-SI',{month:'long',year:'numeric'})}</h2><Link className="text-teal-800 text-sm font-medium" to="/Invoices?view=finance">Finance →</Link></div>
+ <Stats values={[['Rezervacije',euro(totals.gross)],['Provizije',euro(totals.fee)],...(costs?[['Stroški',euro(totals.cost)],['Rezultat',euro(totals.result)]]:[['Za plačilo',euro(totals.open)],['Gostje',totals.rows.reduce((s,b)=>s+(b.total_pax||0),0)]])]}/>
+ <div className="grid lg:grid-cols-[1.4fr_1fr] gap-4"><Breakdown totals={totals} experiences={experiences} costs={costs}/><Box title="Zasedenost terminov"><div className="text-3xl font-semibold">{capacity?Math.round((capacity-left)/capacity*100)+' %':'—'}</div><progress className="mt-4 w-full accent-teal-700" max={capacity||1} value={capacity-left}/><p className="text-sm text-slate-500">{capacity-left} od {capacity} mest</p></Box></div>
+ <p className="text-xs text-slate-500">Zneski zajemajo potrjene in opravljene obiske v EUR. Druge valute so ločene v Financah.</p>
+ </div>
 }
