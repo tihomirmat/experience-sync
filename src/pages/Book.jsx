@@ -3,7 +3,7 @@
  * URL: /Book?exp=<booking_slug>&lang=sl|en
  *
  * Reads availability and creates bookings exclusively through public backend
- * functions (getPublicAvailability, createPublicBooking) — it never touches
+ * functions (operatorTools, createPublicBooking) — it never touches
  * entities directly, so it works for anonymous visitors.
  *
  * NOTE: the app must allow public access to this page in Base44 settings
@@ -125,7 +125,7 @@ export default function Book() {
     (async () => {
       try {
         setLoading(true);
-        const { data } = await base44.functions.invoke('getPublicAvailability', { slug });
+        const { data } = await base44.functions.invoke('operatorTools', { action: 'availability', slug });
         if (data?.error) { setError(data.error); return; }
         setExperience(data.experience);
         setDepartures(data.departures || []);

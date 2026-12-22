@@ -1,3 +1,4 @@
+import {schedule} from '../../shared/schedule.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.70';
 import { authorize, fail, asError, identity, validId, owned } from '../../shared/access.ts';
 import { locked, localParts, instant, capacity, quantity } from '../../shared/reservations.ts';
@@ -18,6 +19,7 @@ export default async function(req) {
   const data = await req.json().catch(()=>({}));
   const {action,tenant_id,id,plan} = data;
   const ok = (out = {}) => Response.json({ok:true,...out});
+  if(action==='availability')return await schedule(client,data);
   if (action === 'directory') {
     const slug = clean(data.slug,100);
     if (!slug) fail(404,'Preverite povezavo.');
