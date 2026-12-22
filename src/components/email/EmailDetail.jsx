@@ -1,3 +1,4 @@
+import EmailPreview from './EmailPreview';
 import React from 'react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -71,10 +72,7 @@ export default function EmailDetail({ email, allEmails = [], onReply, onClose })
             )}
             <div className="p-4">
               {msg.body_html ? (
-                <div
-                  className="text-sm prose prose-sm max-w-none"
-                  dangerouslySetInnerHTML={{ __html: msg.body_html }}
-                />
+                <EmailPreview html={msg.body_html} />
               ) : (
                 <pre className="text-sm text-gray-700 whitespace-pre-wrap font-sans">{msg.body_text || '(prazno)'}</pre>
               )}

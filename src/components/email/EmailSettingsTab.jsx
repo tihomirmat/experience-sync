@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/workspace';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -22,23 +22,22 @@ export default function EmailSettingsTab({ tenantId }) {
     from_email: '',
   });
   const [resendKey, setResendKey] = useState('');
-  const [testing, setTesting] = useState(false);
 
   const { data: connections = [], isLoading } = useQuery({
     queryKey: ['email-connections', tenantId],
     queryFn: () => base44.entities.EmailConnection.filter({ tenant_id: tenantId }),
     enabled: !!tenantId,
-    onSuccess: (data) => {
-      const smtp = data.find(c => c.provider === 'smtp');
-      if (smtp) setSmtpForm({ ...smtp });
-      const resend = data.find(c => c.provider === 'resend');
-      if (resend) setResendKey(resend.resend_api_key_enc || '');
-    },
   });
 
   const existingSmtp = connections.find(c => c.provider === 'smtp');
   const existingResend = connections.find(c => c.provider === 'resend');
-  const activeConn = connections.find(c => c.status === 'active');
+  const activeConn = connections.find(c => c.status === 'active' && c.provider === 'resend' && c.from_email);
+
+  useEffect(() => {
+    if (existingSmtp) setSmtpForm({ ...existingSmtp });
+    else if (existingResend) setSmtpForm(prev => ({ ...prev, from_name: existingResend.from_name || '', from_email: existingResend.from_email || '' }));
+    setResendKey(existingResend?.resend_api_key_enc || '');
+  }, [existingSmtp, existingResend]);
 
   const saveMutation = useMutation({
     mutationFn: (data) => {
@@ -70,18 +69,6 @@ export default function EmailSettingsTab({ tenantId }) {
     },
   });
 
-  const handleTestSmtp = async () => {
-    setTesting(true);
-    try {
-      // Mark as active after test (simplified - no actual test backend)
-      await saveMutation.mutateAsync({ ...smtpForm, status: 'active', last_tested_at: new Date().toISOString() });
-      toast.success('SMTP nastavitve shranjene in označene kot aktivne');
-    } catch {
-      toast.error('Napaka pri testiranju');
-    }
-    setTesting(false);
-  };
-
   return (
     <div className="space-y-6 max-w-2xl">
       {/* Status */}
@@ -102,7 +89,7 @@ export default function EmailSettingsTab({ tenantId }) {
           <Button variant="outline" size="sm" className="gap-2" disabled>
             <span>🔒</span> Poveži Gmail (kmalu na voljo)
           </Button>
-          <p className="text-xs text-gray-400 mt-2">Gmail OAuth bo preusmeri na Google za prijavo.</p>
+          <p className="text-xs text-gray-400 mt-2">Povezava z Gmailom še ni na voljo.</p>
         </CardContent>
       </Card>
 
@@ -144,16 +131,12 @@ export default function EmailSettingsTab({ tenantId }) {
             <Label className="text-xs">TLS/SSL</Label>
           </div>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={handleTestSmtp} disabled={testing}>
-              {testing ? 'Testiram...' : 'Preizkusi & shrani'}
-            </Button>
-            <Button size="sm" className="bg-[#1a5c38] gap-1" onClick={() => saveMutation.mutate(smtpForm)} disabled={saveMutation.isPending}>
+            <p className="text-xs text-gray-500">SMTP lahko shranite za pozneje. Pošiljanje trenutno poteka prek Resend.</p>
+            <Button size="sm" className="bg-[#1a5c38] gap-1" onClick={() => saveMutation.mutate({...smtpForm,status:"not_configured"})} disabled={saveMutation.isPending}>
               <Save className="w-3.5 h-3.5" /> Shrani SMTP
             </Button>
           </div>
-          {existingSmtp?.last_tested_at && (
-            <p className="text-xs text-gray-400">Zadnji test: {new Date(existingSmtp.last_tested_at).toLocaleString('sl-SI')}</p>
-          )}
+
         </CardContent>
       </Card>
 
@@ -161,7 +144,7 @@ export default function EmailSettingsTab({ tenantId }) {
       <Card className="border-0 shadow-sm">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm">Resend.com API</CardTitle>
-          <CardDescription className="text-xs">Preprosta transakcijska email storitev</CardDescription>
+          <CardDescription className="text-xs">Za pošiljanje vnesite zgoraj ime in e-poštni naslov pošiljatelja ter tukaj ključ API.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="space-y-1.5">
@@ -171,7 +154,7 @@ export default function EmailSettingsTab({ tenantId }) {
           <a href="https://resend.com" target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline">
             → Pridobi brezplačni ključ na resend.com
           </a>
-          <Button size="sm" className="bg-[#1a5c38]" onClick={() => saveResendMutation.mutate(resendKey)} disabled={saveResendMutation.isPending}>
+          <Button size="sm" className="bg-[#1a5c38]" onClick={() => saveResendMutation.mutate(resendKey)} disabled={!resendKey.trim() || !/^\S+@\S+\.\S+$/.test(smtpForm.from_email) || saveResendMutation.isPending}>
             Shrani Resend API ključ
           </Button>
         </CardContent>

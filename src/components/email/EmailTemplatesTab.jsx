@@ -1,3 +1,4 @@
+import EmailPreview from './EmailPreview';
 import React, { useState } from 'react';
 import { base44 } from '@/api/workspace';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -162,7 +163,7 @@ export default function EmailTemplatesTab({ tenantId }) {
                 </button>
               </div>
               {previewMode ? (
-                <div className="border rounded-lg p-4 min-h-[200px] text-sm" dangerouslySetInnerHTML={{ __html: form.body_html || '<em>Prazno</em>' }} />
+                <EmailPreview html={form.body_html || '<em>Prazno</em>'} />
               ) : (
                 <Textarea
                   value={form.body_html || ''}

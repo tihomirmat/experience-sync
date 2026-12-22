@@ -108,7 +108,7 @@ export default function EmailFolderList({ tenantId, activeFolder, onFolderChange
 
       <div className="mt-auto pt-3 border-t">
         {statusIndicator}
-        <Link to="/IntegrationSettings">
+        <Link to="/IntegrationSettings?tab=email">
           <button className="mt-2 flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-700 transition-colors">
             <Settings className="w-3 h-3" /> Nastavitve emaila
           </button>

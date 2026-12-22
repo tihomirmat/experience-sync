@@ -55,7 +55,7 @@ export default function EmailCompose({ tenantId, initialTo = '', initialSubject 
     enabled: !!tenantId,
   });
 
-  const activeConnection = connections.find(c => c.status === 'active');
+  const activeConnection = connections.find(c => c.status === 'active' && c.provider === 'resend' && c.from_email);
 
   useEffect(() => {
     setForm(f => ({ ...f, to: initialTo, subject: initialSubject, body: initialBody }));
@@ -73,8 +73,8 @@ export default function EmailCompose({ tenantId, initialTo = '', initialSubject 
   };
 
   const handleSend = async (scheduled = false) => {
-    if (!form.to || !form.subject) {
-      toast.error('Izpolni prejemnika in zadevo');
+    if (!form.to || !form.subject.trim() || !form.body.trim()) {
+      toast.error('Izpolni prejemnika, zadevo in besedilo.');
       return;
     }
     setSending(true);
@@ -108,32 +108,8 @@ export default function EmailCompose({ tenantId, initialTo = '', initialSubject 
       return;
     }
 
-    const messageData = {
-      tenant_id: tenantId,
-      direction: 'outbound',
-      folder: 'sent',
-      status: scheduled ? 'queued' : 'sent',
-      from_email: activeConnection?.from_email || '',
-      from_name: activeConnection?.from_name || '',
-      to_email: form.to,
-      subject: form.subject,
-      body_html: form.body,
-      body_text: form.body.replace(/<[^>]+>/g, ''),
-      cc: form.cc || undefined,
-      bcc: form.bcc || undefined,
-      customer_id: contextData.customer_id || matchedCustomer?.id,
-      booking_id: contextData.booking_id,
-      invoice_id: contextData.invoice_id,
-      inquiry_id: contextData.inquiry_id,
-      sent_at: scheduled ? undefined : new Date().toISOString(),
-      scheduled_at: scheduled && form.scheduled_at ? form.scheduled_at : undefined,
-    };
-    await base44.entities.EmailMessage.create(messageData);
-    queryClient.invalidateQueries({ queryKey: ['email-messages'] });
-    toast.success(scheduled ? 'Email zaplaniran' : 'Email shranjen');
     setSending(false);
-    onSent?.();
-    onClose();
+    toast.info('Časovno pošiljanje trenutno ni na voljo. Shranite osnutek.');
   };
 
   const handleDraft = async () => {
@@ -230,35 +206,21 @@ export default function EmailCompose({ tenantId, initialTo = '', initialSubject 
           />
         </div>
 
-        {/* Schedule */}
-        <div className="flex items-center gap-2">
-          <Label className="text-xs text-gray-500 shrink-0">Zaplanuj:</Label>
-          <Input
-            type="datetime-local"
-            value={form.scheduled_at}
-            onChange={e => setForm(f => ({...f, scheduled_at: e.target.value}))}
-            className="h-8 text-sm flex-1"
-          />
-        </div>
-
+        <p className="text-xs text-slate-500">Za poznejše pošiljanje shranite osnutek.</p>
         {!activeConnection && (
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-700">
-            ⚠️ Ni nastavljena email povezava. Emaili bodo shranjeni kot poslani brez dejanskega pošiljanja.
+            Pošiljanje zahteva povezavo Resend. Sporočilo lahko shranite kot osnutek.
           </div>
         )}
       </div>
 
       {/* Footer */}
-      <div className="p-4 border-t border-gray-100 flex gap-2">
+      <div className="p-4 border-t border-gray-100 flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={handleDraft} disabled={sending}>
           Shrani osnutek
         </Button>
-        {form.scheduled_at && (
-          <Button variant="outline" size="sm" onClick={() => handleSend(true)} disabled={sending}>
-            Zaplanuj
-          </Button>
-        )}
-        <Button size="sm" className="bg-[#1a5c38] hover:bg-[#154d2f] gap-1.5 ml-auto" onClick={() => handleSend(false)} disabled={sending}>
+
+        <Button size="sm" className="bg-[#1a5c38] hover:bg-[#154d2f] gap-1.5 ml-auto" onClick={() => handleSend(false)} disabled={sending || !activeConnection}>
           <Send className="w-3.5 h-3.5" /> {sending ? 'Pošiljam...' : 'Pošlji'}
         </Button>
       </div>
