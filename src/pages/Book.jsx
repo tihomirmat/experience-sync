@@ -99,6 +99,7 @@ function fmtTime(iso, timeZone) {
   try { return new Date(iso).toLocaleTimeString('sl-SI', { timeZone, hour: '2-digit', minute: '2-digit' }); } catch { return ''; }
 }
 
+import { WaitForm } from '@/components/ops/Public';
 export default function Book() {
   const [searchParams, setSearchParams] = useSearchParams();
   const slug = searchParams.get('exp') || '';
@@ -109,6 +110,7 @@ export default function Book() {
   const [error, setError] = useState('');
   const [experience, setExperience] = useState(null);
   const [departures, setDepartures] = useState([]);
+  const [soldOut,setSoldOut]=useState([]);
 
   const [selectedDep, setSelectedDep] = useState(null);
   const [adults, setAdults] = useState(2);
@@ -127,6 +129,7 @@ export default function Book() {
         if (data?.error) { setError(data.error); return; }
         setExperience(data.experience);
         setDepartures(data.departures || []);
+        setSoldOut(data.soldOut||[]);
       } catch (e) {
         setError(e.message || 'error');
       } finally {
@@ -305,6 +308,8 @@ export default function Book() {
         </div>
 
         {/* Step 2: pax + details */}
+        {soldOut.length>0&&<WaitForm items={soldOut} slug={slug} zone={experience.timezone} en={lang==='en'}/>}
+        {searchParams.get('ponudnik')&&<a className="block text-teal-800 underline" href={'/Book?ponudnik='+encodeURIComponent(searchParams.get('ponudnik'))}>{lang==='sl'?'← Vsa doživetja':'← All experiences'}</a>}
         {selectedDep && (
           <div className="bg-white rounded-2xl shadow-sm border border-stone-100 p-6 space-y-5">
             <h2 className="font-semibold text-stone-900 flex items-center gap-2"><Users className="w-4 h-4" /> {t.persons}</h2>
