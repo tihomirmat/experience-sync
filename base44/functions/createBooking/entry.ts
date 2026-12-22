@@ -1,3 +1,4 @@
+import { checkPlan } from '../../shared/plans.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.70';
 import { authorize, fail, asError, identity, validId, owned } from '../../shared/access.ts';
 import { locked, quantity, validateDeparture, setStatus, afterChange, takesSeat } from '../../shared/reservations.ts';
@@ -41,6 +42,17 @@ export default async function(req) {
         const current = await owned(db, 'Booking', booking_id, tenant_id);
         return setStatus(db, tenant, current, status);
       }
+      checkPlan(tenant);
+      let waiting;
+      if (booking?.wait_id) {
+        waiting=await owned(db,'GuestQueue',booking.wait_id,tenant_id);
+        if (waiting.departure_id!==booking.departure_id || waiting.status!=='waiting')fail(409,'Vnos ni več na voljo.');
+        const [prev]=await db.Booking.filter({tenant_id,wait_id:waiting.id});
+        if(prev){await db.GuestQueue.update(waiting.id,{status:'booked',booking_id:prev.id});return prev;}
+        booking.customer_name=waiting.name;
+        booking.customer_email=waiting.email;
+        booking.adults=waiting.pax;booking.children=0;booking.status='confirmed';
+      }
       if (!booking?.experience_id || !booking.customer_name?.trim()) fail(400,'Vnesite doživetje in ime gosta.');
       const experience = await owned(db, 'Experience', booking.experience_id, tenant_id);
       if (experience.status !== 'active') fail(409, 'Doživetje ni aktivno.');
@@ -69,8 +81,8 @@ export default async function(req) {
       const safe = Object.fromEntries(fields.filter(k => booking[k] != null && booking[k] !== '').map(k => [k, booking[k]]));
       const channel = booking.channel || 'direct';
       const created = await db.Booking.create({
-        ...safe, tenant_id, status: state, experience_id: experience.id, experience_title: experience.title_sl || experience.title_en,
-        channel: ['direct','airbnb','gyg','bookingcom','dmo','hub_other'].includes(channel) ? channel : 'hub_other',
+        ...safe, ...(waiting?{wait_id:waiting.id}:{}), tenant_id, status: state, experience_id: experience.id, experience_title: experience.title_sl || experience.title_en,
+        channel: channel==='phone'?'direct':['direct','airbnb','gyg','bookingcom','dmo','hub_other'].includes(channel) ? channel : 'hub_other',
         ...(validId(channel) ? { source_channel: channel } : {}),
         currency: dep?.currency || experience.currency || tenant.default_currency || 'EUR',
         total_pax: total, customer_id: customer.id, customer_name: booking.customer_name.trim(),
@@ -78,6 +90,7 @@ export default async function(req) {
         ...(dep ? { departure_id: dep.id, departure_date: dep.local.slice(0,10), departure_time: dep.local.slice(11,16) } : {})
       });
       await afterChange(db, created, takesSeat(state) ? dep : null);
+      if(waiting)await db.GuestQueue.update(waiting.id,{status:'booked',booking_id:created.id});
       return created;
     });
     return Response.json({ booking: result, customer_id: result.customer_id });

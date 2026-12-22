@@ -1,9 +1,11 @@
+import { checkPlan } from '../../shared/plans.ts';
+import { locked, instant } from '../../shared/reservations.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.70';
 import { authorize, fail, asError, identity, validId, owned } from '../../shared/access.ts';
 
 // Internal tables stay restricted. Only the operations used by this UI are exposed.
 const actions = {
-  Customer: 'cu', Company: 'cu', Booking: '', Invoice: 'u', Departure: 'c', Experience: 'cud',
+  Payment: '', ExpenseLog: '', GiftVoucher: '', GuestQueue: '', GuestNotice: '', Customer: 'cu', Company: 'cu', Booking: '', Invoice: 'u', Departure: 'c', Experience: 'cud',
   GroupInquiry: 'cu', GroupOffer: 'cu', EmailConnection: 'cu', EmailMessage: 'cu', EmailFolder: 'c',
   EmailTemplate: 'cu', EmailSequence: 'cu', EmailSequenceStep: 'cd', EmailSequenceEnrollment: 'cu',
   Partner: 'cu', PartnerFeedProfile: 'cud', DmoSyncLog: '', HubConnection: 'cud', InvoicingConnection: 'cu',
@@ -16,7 +18,7 @@ const sanitize = (record, manager) => manager ? record : Object.fromEntries(
   Object.entries(record).filter(([key]) => !confidential.test(key))
 );
 const clean = data => Object.fromEntries(Object.entries(data || {}).filter(([key]) =>
-  /^[a-z][a-z0-9_]*$/i.test(key) && !['id','tenant_id','created_date','created_by','created_by_id','updated_date','invoice_seq_current','operation_lock','operation_until','constructor','prototype'].includes(key)
+  /^[a-z][a-z0-9_]*$/i.test(key) && !['id','tenant_id','created_date','created_by','created_by_id','updated_date','invoice_seq_current','operation_lock','operation_until','plan','plan_state','plan_request','trial_end','shop_slug','auto_since','auto_review','auto_confirm','auto_remind','review_url','agent_url','constructor','prototype'].includes(key)
 ));
 
 export default async function(req) {
@@ -50,7 +52,10 @@ export default async function(req) {
     if (mutating && op !== 'create' && !validId(arg)) fail(400, 'Manjka ID.');
     const target = mutating && op !== 'create' && model !== 'Tenant' ? await db[model].get(arg) : null;
     const tenantId = model === 'Tenant' ? arg : mutating && op !== 'create' ? target?.tenant_id : arg?.tenant_id;
-    const { role } = await authorize(db, user, tenantId);
+    const { role, tenant } = await authorize(db, user, tenantId);
+    if (mutating) checkPlan(tenant);
+    if (['GiftVoucher','ExpenseLog'].includes(model)) checkPlan(tenant,true);
+    if (role==='staff' && model==='ExpenseLog') fail(403,'Za pregled stroškov nimate dovoljenja.');
     const manager = role === 'owner' || role === 'admin';
     if (!manager && (privateTables.includes(model) || (mutating && management.includes(model)))) fail(403, 'Samo za skrbnike.');
     if (!manager && role === 'accountant' && mutating && !['Invoice','Company','EmailMessage'].includes(model)) fail(403, 'Samo za ogled.');
@@ -89,6 +94,25 @@ export default async function(req) {
           !(Date.parse(data.start_at) > Date.now()) || (data.end_at && !(Date.parse(data.end_at) > Date.parse(data.start_at))) ||
           (data.price_cached != null && (!Number.isFinite(data.price_cached) || data.price_cached < 0))) fail(400,'Preverite termin, ceno in kapaciteto.');
       data.capacity_remaining = data.capacity_total;
+      delete data.external_reserved;
+      const normalize = s => String(s || '').trim().toLowerCase();
+      data.guide = String(data.guide||'').trim().slice(0,100);
+      data.equipment = String(data.equipment||'').trim().slice(0,100);
+      if (data.guide || data.equipment) checkPlan(tenant,true);
+      return await locked(db,tenantId,async()=>{
+        const from=instant(data.start_at,tenant.timezone), to=instant(data.end_at,tenant.timezone)||from+3600000;
+        for(let skip=0;;skip+=500){
+          const rows=await db.Departure.filter({tenant_id:tenantId},'start_at',500,skip);
+          for(const row of rows){
+            if(row.status==='cancelled') continue;
+            const start=instant(row.start_at,tenant.timezone),end=instant(row.end_at,tenant.timezone)||start+3600000;
+            if(start===from && row.experience_id===data.experience_id) fail(409,'Termin že obstaja.');
+            if(from<end && start<to && ['guide','equipment'].some(k=>data[k] && normalize(data[k])===normalize(row[k])))fail(409,'Vodnik ali oprema je v tem času že zasedena.');
+          }
+          if(rows.length<500)break;
+        }
+        return reply(await db.Departure.create({...data,tenant_id:tenantId}));
+      });
     }
     if (model === 'Invoice') {
       if (!['sent','paid','void','draft'].includes(data.status)) fail(400, 'Neveljaven status računa.');

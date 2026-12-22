@@ -1,3 +1,4 @@
+import { checkPlan } from '../../shared/plans.ts';
 /**
  * getPublicAvailability (public, no auth)
  * Returns whitelisted experience info + upcoming open departures for the
@@ -31,6 +32,8 @@ export default async function(req) {
     const db = base44.asServiceRole.entities;
     const tenant = await db.Tenant.get(exp.tenant_id);
     if (!tenant || tenant.status === 'suspended') fail(404, 'Experience not found');
+    checkPlan(tenant);
+    const soldOut=[];
     const timezone = tenant.timezone || 'Europe/Ljubljana';
     const departures = [];
     const now = Date.now();
@@ -40,7 +43,8 @@ export default async function(req) {
       for (const dep of rows) {
         const start = instant(dep.start_at, timezone);
         const remaining = dep.capacity_remaining ?? dep.capacity_total ?? 0;
-        if (!(start > now) || remaining < 1) continue;
+        if (!(start > now)) continue;
+        if(remaining<1){if(soldOut.length<60)soldOut.push({id:dep.id,start_at:new Date(start).toISOString()});continue;}
         departures.push({ id: dep.id, start_at: new Date(start).toISOString(), end_at: dep.end_at || null,
           capacity_remaining: remaining, price: dep.price_cached ?? exp.base_price_from ?? null,
           currency: dep.currency || exp.currency || 'EUR' });
@@ -71,7 +75,7 @@ export default async function(req) {
       images: (exp.images || []).map(i => ({ url: i.url, alt: i.alt || '' })),
     };
 
-    return Response.json({ experience, departures });
+    return Response.json({ experience, departures, soldOut });
   } catch (error) {
     return asError(error);
   }
