@@ -24,7 +24,7 @@ const db=new Proxy({},{get(_,key){
 const client={auth:{me:async()=>current},asServiceRole:{entities:db}};
 globalThis.testClient=client;
 const handlers={};
-for(const name of ['createBooking','createPublicBooking','getPublicAvailability','updateDepartureCapacity','workspaceData','testHubConnection']) {
+for(const name of ['createBooking','createPublicBooking','getPublicAvailability','updateDepartureCapacity','workspaceData','testHubConnection','operatorTools']) {
  const res=await build({entryPoints:[resolve('base44/functions',name,'entry.ts')],bundle:true,format:'esm',platform:'node',write:false,plugins:[{name:'isolate',setup(b){
  b.onResolve({filter:/^(npm:|base44:runtime)/},a=>({path:a.path,namespace:'stub'}));
  b.onLoad({filter:/.*/,namespace:'stub'},()=>({contents:'export const createClientFromRequest=()=>globalThis.testClient; export const secrets={get:()=>undefined};'}));

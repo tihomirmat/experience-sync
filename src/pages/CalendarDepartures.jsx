@@ -1,3 +1,4 @@
+import { sl } from 'date-fns/locale';
 import { allRows, localTime, toInstant, message } from '@/lib/operations';
 import { toast } from 'sonner';
 import React, { useState } from 'react';
@@ -60,14 +61,14 @@ function MonthView({ currentDate, departures, onDayClick }) {
             <div
               key={day.toISOString()}
               onClick={() => onDayClick(day)}
-              className={`min-h-[100px] border-r border-b border-gray-100 p-1.5 cursor-pointer hover:bg-gray-50 transition-colors
+              className={`min-h-[58px] sm:min-h-[100px] border-r border-b border-gray-100 p-1.5 cursor-pointer hover:bg-gray-50 transition-colors
                 ${!inMonth ? 'bg-gray-50/50' : ''}`}
             >
               <div className={`w-6 h-6 flex items-center justify-center rounded-full text-xs font-medium mb-1
                 ${isToday ? 'bg-blue-600 text-white' : inMonth ? 'text-gray-700' : 'text-gray-300'}`}>
-                {format(day, 'd')}
+                {format(day, 'd',{locale:sl})}
               </div>
-              <div className="space-y-0.5">
+              <div className="sm:hidden text-center text-xs text-teal-700">{deps.length||""}</div><div className="space-y-0.5 hidden sm:block">
                 {deps.slice(0, 3).map(dep => <DepartureChip key={dep.id} dep={dep} />)}
                 {deps.length > 3 && (
                   <div className="text-[10px] text-gray-400 pl-1">+{deps.length - 3} več</div>
@@ -90,16 +91,16 @@ function WeekView({ currentDate, departures }) {
   const getDeps = (day) => departures.filter(d => d.start_at && isSameDay(new Date(d.start_at), day));
 
   return (
-    <div className="grid grid-cols-7 gap-2">
+    <div className="grid grid-cols-1 sm:grid-cols-7 gap-2">
       {days.map(day => {
         const deps = getDeps(day);
         const isToday = isSameDay(day, today);
         return (
-          <div key={day.toISOString()} className="min-h-[300px]">
+          <div key={day.toISOString()} className="sm:min-h-[300px]">
             <div className={`text-center mb-2 py-1.5 rounded-lg text-xs font-medium
               ${isToday ? 'bg-blue-600 text-white' : 'bg-gray-50 text-gray-600'}`}>
-              <div>{format(day, 'EEE')}</div>
-              <div className="text-lg font-bold">{format(day, 'd')}</div>
+              <div>{format(day, 'EEE',{locale:sl})}</div>
+              <div className="text-lg font-bold">{format(day, 'd',{locale:sl})}</div>
             </div>
             <div className="space-y-1.5">
               {deps.map(dep => (
@@ -140,7 +141,7 @@ function DayView({ currentDate, departures }) {
   return (
     <div className="border border-gray-100 rounded-lg overflow-hidden">
       <div className="bg-blue-600 text-white text-center py-2 text-sm font-medium">
-        {format(currentDate, 'EEEE, d. MMMM yyyy')}
+        {format(currentDate, 'EEEE, d. MMMM yyyy',{locale:sl})}
       </div>
       <div className="divide-y divide-gray-100">
         {hours.map(hour => {
@@ -184,9 +185,12 @@ export default function CalendarDepartures() {
   const tenantId = currentTenant?.id;
   const queryClient = useQueryClient();
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [view, setView] = useState('month');
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({}));
+  const [view, setView] = useState(window.innerWidth<650?'day':'month');
+  const [repeat,repeatSet]=useState(0);
+  const [count,countSet]=useState(4);
+  const [progress,setProgress]=useState('');
+  const [showForm, setShowForm] = useState(userRole!=='accountant' && new URLSearchParams(location.search).has('new'));
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({status:'open',currency:'EUR'}));
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: ['departures', tenantId],
@@ -208,11 +212,26 @@ export default function CalendarDepartures() {
     !(Date.parse(start) > Date.now()) ? 'Izberite veljaven prihodnji začetek.' :
     form.end_at && !(Date.parse(end) > Date.parse(start)) ? 'Konec mora biti po začetku.' :
     !Number.isInteger(form.capacity_total) || form.capacity_total < 1 ? 'Vnesite število mest (vsaj 1).' :
+    repeat && (!Number.isInteger(count)||count<2||count>90)?'Izberite od 2 do 90 terminov.':
     form.price_cached < 0 ? 'Cena ne sme biti negativna.' : '';
   const createMutation = useMutation({
-    mutationFn: /** @param {Record<string, any>} data */ (data) => base44.entities.Departure.create(data),
+    mutationFn: /** @param {Record<string, any>} data */ async (data) => {
+      const n=repeat?count:1;
+      const shift=(wall,i)=>toInstant(new Date(Date.parse(wall+'Z')+i*repeat*86400000).toISOString().slice(0,16),zone);
+      const dates=Array.from({length:n},(_,i)=>({...data,start_at:shift(form.start_at,i),end_at:form.end_at?shift(form.end_at,i):undefined}));
+      if(dates.some(d=>!d.start_at||(form.end_at&&(!d.end_at||d.end_at<=d.start_at))))throw Error('Ena od ur zaradi premika ure ni veljavna.');
+      for(let i=0;i<n;i++){
+       setProgress((i+1)+' / '+n);
+       try{await base44.entities.Departure.create(dates[i]);}
+       catch(e){
+         if(i>0){setForm({...form,start_at:localTime(dates[i].start_at,zone),end_at:localTime(dates[i].end_at,zone)});countSet(n-i);if(n-i===1)repeatSet(0);}
+         throw Error('Shranjenih '+i+' od '+n+'. '+message(e));
+       }
+      }
+    },
+    onSettled:()=>{setProgress('');queryClient.invalidateQueries({queryKey:['departures']});},
     onError: e => toast.error(message(e)),
-    onSuccess: () => { toast.success('Termin je shranjen.'); setCurrentDate(new Date(form.start_at)); queryClient.invalidateQueries({ queryKey: ['departures'] }); setShowForm(false); },
+    onSuccess: () => { toast.success(repeat?'Shranjenih terminov · '+count:'Termin je shranjen.'); repeatSet(0);countSet(4); setCurrentDate(new Date(form.start_at)); queryClient.invalidateQueries({ queryKey: ['departures'] }); setShowForm(false); },
   });
 
   const handleCreate = () => {
@@ -228,22 +247,22 @@ export default function CalendarDepartures() {
   };
 
   const getTitle = () => {
-    if (view === 'month') return format(currentDate, 'MMMM yyyy');
+    if (view === 'month') return format(currentDate, 'MMMM yyyy',{locale:sl});
     if (view === 'week') {
       const ws = startOfWeek(currentDate, { weekStartsOn: 1 });
       const we = endOfWeek(currentDate, { weekStartsOn: 1 });
-      return `${format(ws, 'MMM d')} – ${format(we, 'MMM d, yyyy')}`;
+      return `${format(ws, 'MMM d',{locale:sl})} – ${format(we, 'MMM d, yyyy',{locale:sl})}`;
     }
-    return format(currentDate, 'd. MMMM yyyy');
+    return format(currentDate, 'd. MMMM yyyy',{locale:sl});
   };
 
   if (!tenantId) return null;
 
   return (
     <div>
-      <PageHeader title="Koledar & Odhodi" subtitle="Upravljaj termine in kapaciteto">
+      <PageHeader title="Koledar" subtitle="Termini in prosta mesta">
         <Button disabled={userRole === "accountant"} onClick={() => { setForm({ tenant_id: tenantId, status: 'open', currency: 'EUR' }); setShowForm(true); }} size="sm" className="gap-2">
-          <Plus className="w-4 h-4" /> Dodaj odhod
+          <Plus className="w-4 h-4" /> Dodaj termin
         </Button>
       </PageHeader>
 
@@ -295,19 +314,19 @@ export default function CalendarDepartures() {
       )}
 
       {/* Create Dialog */}
-      <Dialog open={showForm} onOpenChange={setShowForm}>
+      <Dialog open={showForm} onOpenChange={v=>{if(!createMutation.isPending){setShowForm(v);repeatSet(0);countSet(4)}}}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Nov odhod</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Nov termin</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label>Izkušnja</Label>
+              <Label>Doživetje</Label>
               <Select value={form.experience_id || ''} onValueChange={v => {
                 const exp = experiences.find(e => e.id === v);
-                setForm({ ...form, experience_id: v, experience_title: exp?.title_en || exp?.title_sl || '' });
+                setForm({ ...form, experience_id: v, experience_title: exp?.title_sl || exp?.title_en || '' });
               }}>
-                <SelectTrigger><SelectValue placeholder="Izberi izkušnjo" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Izberite doživetje" /></SelectTrigger>
                 <SelectContent>
-                  {experiences.filter(e => e.status === "active").map(e => <SelectItem key={e.id} value={e.id}>{e.title_en || e.title_sl}</SelectItem>)}
+                  {experiences.filter(e => e.status === "active").map(e => <SelectItem key={e.id} value={e.id}>{e.title_sl || e.title_en}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -332,10 +351,17 @@ export default function CalendarDepartures() {
               </div>
             </div>
           </div>
+          <div className="grid gap-3">
+            <label className="text-sm font-medium">Ponavljanje<select aria-label="Ponavljanje" className="es-field mt-1" value={repeat} onChange={e=>repeatSet(Number(e.target.value))}><option value="0">Enkrat</option><option value="1">Vsak dan</option><option value="7">Vsak teden</option><option value="14">Vsaka dva tedna</option></select></label>
+            {!!repeat&&<label className="text-sm">Število terminov skupaj<Input type="number" min="2" max="90" value={count||''} onChange={e=>countSet(Number(e.target.value))}/></label>}
+            {currentTenant.plan!=='solo'&&<details><summary className="cursor-pointer text-sm font-medium py-2">Vodnik in oprema</summary>
+            <div className="grid gap-2"><label className="text-sm">Vodnik<Input list="vodniki" value={form.guide||''} onChange={e=>setForm({...form,guide:e.target.value})}/></label><datalist id="vodniki">{[...new Set(items.map(r=>r.guide).filter(Boolean))].map(s=><option key={s} value={s}/>)}</datalist>
+            <label className="text-sm">Oprema ali prostor<Input list="oprema" value={form.equipment||''} onChange={e=>setForm({...form,equipment:e.target.value})}/></label><datalist id="oprema">{[...new Set(items.map(r=>r.equipment).filter(Boolean))].map(s=><option key={s} value={s}/>)}</datalist><p className="text-xs text-slate-500">Če konca ne vnesete, preverimo zasedenost za eno uro.</p></div></details>}
+          </div>
           {invalid && <p role="status" className="text-sm text-amber-800">{invalid}</p>}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowForm(false)}>Prekliči</Button>
-            <Button onClick={handleCreate} disabled={!!invalid || createMutation.isPending}>Ustvari</Button>
+            <Button variant="outline" disabled={createMutation.isPending} onClick={() => {setShowForm(false);repeatSet(0);}}>Prekliči</Button>
+            <Button onClick={handleCreate} disabled={!!invalid || createMutation.isPending}>{progress?'Shranjujem '+progress:repeat?'Ustvari termine':'Ustvari'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

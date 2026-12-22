@@ -40,6 +40,7 @@ export default function Customers() {
   });
 
   const openCreate = () => { setForm({ tenant_id: tenantId }); setEditing(null); setShowForm(true); };
+  React.useEffect(()=>{if(new URLSearchParams(location.search).has('new'))openCreate()},[]);
   const openEdit = (c) => { setEditing(c); setSelectedCustomer(c); };
 
   const filtered = customers.filter(c =>
