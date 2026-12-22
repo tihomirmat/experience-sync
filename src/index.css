@@ -119,3 +119,5 @@
 @media print{body:has(#bon-tisk) *{visibility:hidden}#bon-tisk,#bon-tisk *{visibility:visible!important}#bon-tisk{position:fixed;inset:30px;background:white;max-height:none;overflow:visible}}
 
 @media(max-width:767px){[role=dialog] .col-span-2{grid-column:span 1/span 1}.es-shell .es-cards td:empty{display:none}}
+
+@media(max-width:767px){[role=dialog] .grid-cols-12{grid-template-columns:repeat(2,minmax(0,1fr))}[role=dialog] .grid-cols-12>*{grid-column:span 1/span 1}[role=dialog] .grid-cols-12>*:first-child{grid-column:1/-1}[role=dialog] [role=tablist]{max-width:100%;height:auto;flex-wrap:wrap;justify-content:start}[role=dialog] [role=tabpanel]{min-width:0}}
