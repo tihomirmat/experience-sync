@@ -27,7 +27,7 @@ export default function Companies() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: /** @param {Record<string, any>} data */ (data) => editing 
+    mutationFn: /** @param {Record<string, any>} data */ (data) => editing
       ? base44.entities.Company.update(editing.id, data)
       : base44.entities.Company.create(data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['companies'] }); setShowForm(false); setEditing(null); },
