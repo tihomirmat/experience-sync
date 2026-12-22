@@ -48,39 +48,39 @@ export default function Customers() {
   );
 
   const columns = [
-    { header: 'Name', render: r => <span className="font-medium">{r.name}</span> },
-    { header: 'Email', render: r => (
+    { header: 'Ime', render: r => <span className="font-medium">{r.name}</span> },
+    { header: 'E-pošta', render: r => (
       <div className="flex items-center gap-1.5 text-gray-500">
         {r.email && <Mail className="w-3.5 h-3.5" />}
         <span className="text-sm">{r.email || '—'}</span>
       </div>
     )},
-    { header: 'Phone', render: r => (
+    { header: 'Telefon', render: r => (
       <div className="flex items-center gap-1.5 text-gray-500">
         {r.phone && <Phone className="w-3.5 h-3.5" />}
         <span className="text-sm">{r.phone || '—'}</span>
       </div>
     )},
-    { header: 'Bookings', render: r => <span className="text-sm">{r.total_bookings || 0}</span> },
-    { header: 'Revenue', render: r => <span className="font-medium">€{(r.total_revenue || 0).toFixed(2)}</span> },
+    { header: 'Rezervacije', render: r => <span className="text-sm">{r.total_bookings || 0}</span> },
+    { header: 'Prihodki', render: r => <span className="font-medium">€{(r.total_revenue || 0).toFixed(2)}</span> },
   ];
 
   if (!tenantId) return null;
 
   return (
     <div>
-      <PageHeader title="Customers" subtitle={`${customers.length} customers`}>
+      <PageHeader title="Stranke" subtitle={`${customers.length} strank`}>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <Input placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56" />
+          <Input placeholder="Išči stranko" value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56" />
         </div>
         <Button onClick={openCreate} size="sm" className="gap-2">
-          <Plus className="w-4 h-4" /> Add Customer
+          <Plus className="w-4 h-4" /> Dodaj stranko
         </Button>
       </PageHeader>
 
       {customers.length === 0 && !isLoading ? (
-        <EmptyState icon={Users} title="No customers" description="Customers are created from bookings or added manually." actionLabel="Add Customer" onAction={openCreate} />
+        <EmptyState icon={Users} title="Ni še strank" description="Stranke se ustvarijo ob rezervaciji ali z ročnim vnosom." actionLabel="Dodaj stranko" onAction={openCreate} />
       ) : (
         <DataTable columns={columns} data={filtered} isLoading={isLoading} onRowClick={openEdit} />
       )}
@@ -88,25 +88,25 @@ export default function Customers() {
       {/* Create/Edit Dialog */}
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editing ? 'Edit Customer' : 'New Customer'}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editing ? 'Uredi stranko' : 'Nova stranka'}</DialogTitle></DialogHeader>
           <div className="space-y-4">
-            <div className="space-y-1.5"><Label>Name</Label>
+            <div className="space-y-1.5"><Label>Ime</Label>
               <Input value={form.name || ''} onChange={e => setForm({...form, name: e.target.value})} /></div>
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5"><Label>Email</Label>
+              <div className="space-y-1.5"><Label>E-pošta</Label>
                 <Input value={form.email || ''} onChange={e => setForm({...form, email: e.target.value})} /></div>
-              <div className="space-y-1.5"><Label>Phone</Label>
+              <div className="space-y-1.5"><Label>Telefon</Label>
                 <Input value={form.phone || ''} onChange={e => setForm({...form, phone: e.target.value})} /></div>
             </div>
             <div className="flex items-center gap-2">
               <Switch checked={form.marketing_opt_in || false} onCheckedChange={v => setForm({...form, marketing_opt_in: v})} />
-              <Label>Marketing opt-in</Label>
+              <Label>Soglasje za trženje</Label>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setShowForm(false)}>Prekliči</Button>
             <Button onClick={() => saveMutation.mutate(form)} disabled={saveMutation.isPending}>
-              {editing ? 'Update' : 'Create'}
+              {editing ? 'Shrani' : 'Ustvari'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -126,7 +126,7 @@ export default function Customers() {
               <TabsList className="bg-gray-100/70 mb-4">
                 <TabsTrigger value="profile">Profil</TabsTrigger>
                 <TabsTrigger value="crm">CRM razširitev</TabsTrigger>
-                <TabsTrigger value="email">Email</TabsTrigger>
+                <TabsTrigger value="email">E-pošta</TabsTrigger>
                 <TabsTrigger value="sequences">Sekvence</TabsTrigger>
               </TabsList>
 
@@ -134,7 +134,7 @@ export default function Customers() {
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div><p className="text-xs text-gray-400">Ime</p><p className="font-medium">{selectedCustomer.name}</p></div>
-                    <div><p className="text-xs text-gray-400">Email</p><p>{selectedCustomer.email || '—'}</p></div>
+                    <div><p className="text-xs text-gray-400">E-pošta</p><p>{selectedCustomer.email || '—'}</p></div>
                     <div><p className="text-xs text-gray-400">Telefon</p><p>{selectedCustomer.phone || '—'}</p></div>
                     <div><p className="text-xs text-gray-400">Rezervacije</p><p>{selectedCustomer.total_bookings || 0}</p></div>
                     <div><p className="text-xs text-gray-400">Skupaj prihodek</p><p className="font-medium">€{(selectedCustomer.total_revenue || 0).toFixed(2)}</p></div>

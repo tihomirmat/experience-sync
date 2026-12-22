@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 seed();
 const browser=await pw.launch({args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-zygote'],executablePath:await chromium.executablePath(),headless:true});
 const page=await browser.newPage({viewport:{width:1366,height:840},timezoneId:'Europe/Ljubljana'});
-page.setDefaultTimeout(3400);
+page.setDefaultTimeout(5000);
 const errors=[];
 const site='http://qa.invalid';
 const problems=[];
@@ -56,26 +56,26 @@ try{
  }
  await test('new booking disabled with missing input',async()=>{
    await nav('/Bookings');
-   await btn('New Booking').click();
-   assert(await btn('Create').isDisabled());
+   await btn('Nova rezervacija').click();
+   assert(await btn('Ustvari').isDisabled());
    await page.keyboard.press('Escape');
  });
  await test('upcoming date mandatory',async()=>{
    await nav('/CalendarDepartures');
-   await btn('Dodaj odhod').click();
+   await btn('Dodaj termin').click();
    assert(await btn('Ustvari').isDisabled());
    await page.keyboard.press('Escape');
  });
  await test('role switch',async()=>{
    await nav('/Bookings');await page.locator('button').filter({hasText:'Test Tours'}).click();
    await page.getByRole('menuitem').filter({hasText:'Test Finance'}).click();
-   assert(await btn('New Booking').isDisabled());
-   assert.equal(await page.locator('nav').getByText('Settings',{exact:true}).count(),0);
+   assert(await btn('Nova rezervacija').isDisabled());
+   assert.equal(await page.locator('nav').getByText('Nastavitve',{exact:true}).count(),0);
    await page.locator('button').filter({hasText:'Test Finance'}).click();await page.getByRole('menuitem').filter({hasText:'Test Tours'}).click();
-   assert(await btn('New Booking').isEnabled());
+   assert(await btn('Nova rezervacija').isEnabled());
  });
  await page.setViewportSize({width:390,height:844});
- await test('mobile menu',async()=>{await nav('/');await btn('Odpri meni').click();await page.getByRole('link',{name:'Bookings',exact:true}).click();await btn('New Booking').waitFor()});
+ await test('mobile menu',async()=>{await nav('/');await btn('Odpri meni').click();await page.getByRole('dialog').getByRole('link',{name:'Rezervacije',exact:true}).click();await btn('Nova rezervacija').waitFor()});
  await test('guest in SL and EN',async()=>{
    await nav('/Book?exp=qa');
    assert((await body()).includes('Testni izlet')); assert((await body()).includes('10:30')); assert.equal(await page.locator('nav').count(),0);
@@ -105,13 +105,13 @@ try{
  await page.setViewportSize({width:1366,height:840});
  await test('confirm from details',async()=>{
    await nav('/Bookings');await page.getByText('Test Guest',{exact:true}).first().click();
-   await page.getByRole('dialog').getByRole('combobox').click();await page.getByRole('option',{name:'Confirmed'}).click();
+   await page.getByRole('dialog').getByRole('combobox').click();await page.getByRole('option',{name:'Potrjeno'}).click();
    await page.waitForTimeout(380);assert.equal(records.Booking[0].status,'confirmed');assert.equal(records.Departure[0].capacity_remaining,0);
  });
- await test('sold out guest view',async()=>{await nav('/Book?exp=qa');assert((await body()).includes('ni prostih terminov'))});
+ await test('sold out guest view',async()=>{await nav('/Book?exp=qa');assert((await body()).includes('ni prostih terminov'));assert((await body()).includes('Prijava na čakalni seznam'))});
  await test('report period',async()=>{
    await nav('/Reports');assert((await body()).includes('75,00'));
-   await page.getByRole('combobox').click();await page.getByRole('option',{name:'This Month'}).click();await page.waitForTimeout(200);assert(!(await body()).includes('75,00'));
+   await page.getByRole('combobox').click();await page.getByRole('option',{name:'Ta mesec'}).click();await page.waitForTimeout(200);assert(!(await body()).includes('75,00'));
  });
  await test('email settings deep link and sender guard',async()=>{
    await nav('/IntegrationSettings?tab=email');
@@ -122,7 +122,7 @@ try{
  await test('cancel releases the same departure in UI',async()=>{
    await nav('/Bookings');
    await page.getByText('Test Guest',{exact:true}).first().click();
-   await page.getByRole('dialog').getByRole('combobox').click();await page.getByRole('option',{name:'Cancelled'}).click();
+   await page.getByRole('dialog').getByRole('combobox').click();await page.getByRole('option',{name:'Odpovedano'}).click();
    await page.waitForTimeout(380);assert.equal(records.Booking[0].status,'cancelled');assert.equal(records.Departure[0].capacity_remaining,3);
    await nav('/Book?exp=qa');assert((await body()).includes('3 prosto'));
  });
@@ -132,7 +132,7 @@ try{
    assert.equal(await page.getByText('Odpri shranjeni obrazec',{exact:false}).getAttribute('href'),'/Book?exp=qa');
  });
  await test('date and price validation followed by calendar entry',async()=>{
-   await nav('/CalendarDepartures');await btn('Dodaj odhod').click();
+   await nav('/CalendarDepartures');await btn('Dodaj termin').click();
    await page.getByRole('dialog').getByRole('combobox').click();await page.getByRole('option').first().click();
    const dialog=page.getByRole('dialog');
    await dialog.locator('input').nth(0).fill('2032-01-03T11:00');

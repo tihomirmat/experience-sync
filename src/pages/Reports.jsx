@@ -78,29 +78,29 @@ export default function Reports() {
 
   return (
     <div>
-      <PageHeader title="Reports" subtitle="Revenue, channels, and financial overview">
+      <PageHeader title="Poročila" subtitle="Pregled prihodkov in prodajnih poti">
         <Select value={period} onValueChange={setPeriod}>
           <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Time</SelectItem>
-            <SelectItem value="month">This Month</SelectItem>
-            <SelectItem value="quarter">This Quarter</SelectItem>
+            <SelectItem value="all">Vsa obdobja</SelectItem>
+            <SelectItem value="month">Ta mesec</SelectItem>
+            <SelectItem value="quarter">To četrtletje</SelectItem>
           </SelectContent>
         </Select>
       </PageHeader>
 
       {/* KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <StatCard title="Total Revenue" value={`€${totalRevenue.toLocaleString('de-DE', { minimumFractionDigits: 2 })}`} icon={DollarSign} color="green" />
-        <StatCard title="Total Pax" value={totalPax.toLocaleString()} icon={Users} color="blue" />
-        <StatCard title="Avg Booking" value={`€${avgBookingValue.toFixed(2)}`} icon={ShoppingBag} color="purple" />
-        <StatCard title="VAT Collected" value={`€${totalVat.toFixed(2)}`} icon={Percent} color="amber" />
+        <StatCard title="Vrednost rezervacij" value={`€${totalRevenue.toLocaleString('de-DE', { minimumFractionDigits: 2 })}`} icon={DollarSign} color="green" />
+        <StatCard title="Število oseb" value={totalPax.toLocaleString()} icon={Users} color="blue" />
+        <StatCard title="Povprečna rezervacija" value={`€${avgBookingValue.toFixed(2)}`} icon={ShoppingBag} color="purple" />
+        <StatCard title="DDV" value={`€${totalVat.toFixed(2)}`} icon={Percent} color="amber" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
         {/* Revenue Over Time */}
         <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2"><CardTitle className="text-base font-medium">Revenue Over Time</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-medium">Prihodki po obdobjih</CardTitle></CardHeader>
           <CardContent>
             {monthlyRevenue.length > 0 ? (
               <ResponsiveContainer width="100%" height={280}>
@@ -112,13 +112,13 @@ export default function Reports() {
                   <Line type="monotone" dataKey="revenue" stroke="#2563EB" strokeWidth={2} dot={{ fill: '#2563EB', r: 4 }} />
                 </LineChart>
               </ResponsiveContainer>
-            ) : <p className="text-sm text-gray-400 text-center py-16">No data yet</p>}
+            ) : <p className="text-sm text-gray-400 text-center py-16">Ni še podatkov</p>}
           </CardContent>
         </Card>
 
         {/* Channel Mix */}
         <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2"><CardTitle className="text-base font-medium">Channel Revenue Mix</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-medium">Prihodki po virih</CardTitle></CardHeader>
           <CardContent>
             {channelMix.length > 0 ? (
               <ResponsiveContainer width="100%" height={280}>
@@ -129,14 +129,14 @@ export default function Reports() {
                   <Tooltip formatter={(v) => `€${v}`} />
                 </PieChart>
               </ResponsiveContainer>
-            ) : <p className="text-sm text-gray-400 text-center py-16">No data yet</p>}
+            ) : <p className="text-sm text-gray-400 text-center py-16">Ni še podatkov</p>}
           </CardContent>
         </Card>
       </div>
 
       {/* Invoice Summary */}
       <Card className="border-0 shadow-sm">
-        <CardHeader className="pb-2"><CardTitle className="text-base font-medium">Invoice Status Breakdown</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-base font-medium">Statusi računov</CardTitle></CardHeader>
         <CardContent>
           {invoiceStatus.length > 0 ? (
             <ResponsiveContainer width="100%" height={240}>
@@ -148,7 +148,7 @@ export default function Reports() {
                 <Bar dataKey="value" fill="#8B5CF6" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
-          ) : <p className="text-sm text-gray-400 text-center py-16">No invoices yet</p>}
+          ) : <p className="text-sm text-gray-400 text-center py-16">Ni še računov</p>}
         </CardContent>
       </Card>
     </div>
