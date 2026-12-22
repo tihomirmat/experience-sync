@@ -1,3 +1,4 @@
+import { allRows, localTime, toInstant, message } from '@/lib/operations';
 import React, { useState } from 'react';
 import { base44 } from '@/api/workspace';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -21,7 +22,7 @@ import { createPageUrl } from '../utils';
 import { toast } from 'sonner';
 
 export default function Bookings() {
-  const { currentTenant } = useTenant();
+  const { currentTenant, userRole } = useTenant();
   const tenantId = currentTenant?.id;
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState('all');
@@ -35,7 +36,7 @@ export default function Bookings() {
 
   const { data: bookings = [], isLoading } = useQuery({
     queryKey: ['bookings', tenantId],
-    queryFn: () => base44.entities.Booking.filter({ tenant_id: tenantId }, '-created_date', 200),
+    queryFn: () => allRows('Booking', tenantId, '-created_date'),
     enabled: !!tenantId,
   });
 
@@ -68,24 +69,47 @@ export default function Bookings() {
       setForm({});
       toast.success('Rezervacija ustvarjena');
     },
-    onError: (e) => toast.error(e.message || 'Napaka pri ustvarjanju rezervacije'),
+    onError: (e) => toast.error(message(e)),
   });
 
-  const { data: formDepartures = [] } = useQuery({
+  const { data: depRows = [] } = useQuery({
     queryKey: ['departures', tenantId, form.experience_id],
     queryFn: () => base44.entities.Departure.filter({ tenant_id: tenantId, experience_id: form.experience_id, status: 'open' }),
     enabled: !!tenantId && !!form.experience_id && showForm,
   });
 
+  const zone = currentTenant?.timezone || 'Europe/Ljubljana';
+  const formDepartures = depRows.filter(d => Date.parse(/Z$|[+-]\d\d:?\d\d$/.test(d.start_at) ? d.start_at : toInstant(d.start_at,zone)) > Date.now() && (d.capacity_remaining ?? d.capacity_total) > 0)
+    .map(d => ({ ...d, start_at: localTime(d.start_at,zone) }));
+  const dep = formDepartures.find(d => d.id === form.departure_id);
+  const pax = form.adults + form.children;
+  const invalid = !form.experience_id ? 'Izberite doživetje.' :
+    !form.departure_date ? 'Izberite termin ali vnesite datum.' :
+    form.departure_id && !dep ? 'Termin ni več na voljo.' :
+    !form.customer_name?.trim() ? 'Vnesite ime gosta.' :
+    form.customer_email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.customer_email.trim()) ? 'Preverite e-poštni naslov.' :
+    ![form.adults, form.children].every(n => Number.isInteger(n) && n >= 0) || pax < 1 ? 'Vnesite vsaj eno osebo.' :
+    dep && pax > (dep.capacity_remaining ?? dep.capacity_total) ? 'Za toliko oseb ni dovolj prostih mest.' :
+    form.gross_total < 0 ? 'Znesek ne sme biti negativen.' : '';
+
   const { data: invoices = [] } = useQuery({
     queryKey: ['bookings-invoices', tenantId],
-    queryFn: () => base44.entities.Invoice.filter({ tenant_id: tenantId }),
+    queryFn: () => allRows('Invoice', tenantId),
     enabled: !!tenantId,
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Booking.update(id, data),
-    onSuccess: (updated) => { queryClient.invalidateQueries({ queryKey: ['bookings'] }); setSelectedBooking(prev => prev ? { ...prev, ...updated } : null); },
+    mutationFn: async ({id, data}) => {
+      const result = await base44.functions.invoke('createBooking',{ tenant_id: tenantId, booking_id: id, status: data.status });
+      if (!result.data?.booking) throw new Error(result.data?.error || 'Sprememba ni uspela.');
+      return result.data.booking;
+    },
+    onSuccess: updated => {
+      queryClient.invalidateQueries();
+      setSelectedBooking(prev => prev?.id === updated.id ? { ...prev, ...updated } : prev);
+      toast.success('Status rezervacije je posodobljen.');
+    },
+    onError: e => { queryClient.invalidateQueries({queryKey: ['departures']}); toast.error(message(e)); },
   });
 
   const createInvoiceMutation = useMutation({
@@ -103,9 +127,12 @@ export default function Bookings() {
       queryClient.invalidateQueries({ queryKey: ['bookings'] });
       queryClient.invalidateQueries({ queryKey: ['bookings-invoices'] });
       setShowInvoiceForm(false);
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['nav-unpaid-invoices'] });
       setSelectedBooking(prev => prev ? { ...prev, invoice_id: inv.id } : null);
       toast.success('Račun ustvarjen');
     },
+    onError: e => toast.error(message(e)),
   });
 
   const filtered = bookings.filter(b => {
@@ -113,6 +140,8 @@ export default function Bookings() {
     const matchSearch = !search || 
       b.customer_name?.toLowerCase().includes(search.toLowerCase()) ||
       b.experience_title?.toLowerCase().includes(search.toLowerCase()) ||
+      b.customer_email?.toLowerCase().includes(search.toLowerCase()) ||
+      b.id?.toLowerCase().endsWith(search.trim().toLowerCase()) ||
       b.hub_booking_id?.toLowerCase().includes(search.toLowerCase());
     return matchStatus && matchSearch;
   });
@@ -140,7 +169,7 @@ export default function Bookings() {
       </div>
     )},
     { header: 'Channel', render: (row) => (
-      <Badge variant="outline" className="text-xs capitalize">{row.channel || 'direct'}</Badge>
+      <Badge variant="outline" className="text-xs capitalize">{row.source_channel || row.channel || 'direct'}</Badge>
     )},
     { header: 'Total', render: (row) => (
       <span className="font-medium">€{(row.gross_total || 0).toFixed(2)}</span>
@@ -157,7 +186,7 @@ export default function Bookings() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <Input placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56" />
         </div>
-        <Button onClick={() => {
+        <Button disabled={userRole === 'accountant'} onClick={() => {
           setForm({ tenant_id: tenantId, status: 'pending', channel: 'direct', currency: 'EUR', adults: 1, children: 0 });
           setShowForm(true);
         }} size="sm" className="gap-2">
@@ -166,12 +195,12 @@ export default function Bookings() {
       </PageHeader>
 
       <Tabs value={statusFilter} onValueChange={setStatusFilter} className="mb-6">
-        <TabsList className="bg-gray-100/70">
+        <TabsList className="bg-gray-100/70 flex-wrap h-auto justify-start">
           <TabsTrigger value="all">All</TabsTrigger>
           <TabsTrigger value="pending">Pending</TabsTrigger>
           <TabsTrigger value="confirmed">Confirmed</TabsTrigger>
           <TabsTrigger value="completed">Completed</TabsTrigger>
-          <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
+          <TabsTrigger value="cancelled">Cancelled</TabsTrigger><TabsTrigger value="no_show">No Show</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -183,18 +212,18 @@ export default function Bookings() {
 
       {/* Create Booking Dialog */}
       <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>New Booking</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label>Experience</Label>
               <Select value={form.experience_id || ''} onValueChange={v => {
                 const exp = experiences.find(e => e.id === v);
-                setForm({...form, experience_id: v, experience_title: exp?.title_en || exp?.title_sl || ''});
+                setForm({...form, experience_id: v, departure_id: undefined, departure_date: '', departure_time: '', experience_title: exp?.title_en || exp?.title_sl || ''});
               }}>
                 <SelectTrigger><SelectValue placeholder="Select..." /></SelectTrigger>
                 <SelectContent>
-                  {experiences.map(e => <SelectItem key={e.id} value={e.id}>{e.title_en || e.title_sl}</SelectItem>)}
+                  {experiences.filter(e => e.status === "active").map(e => <SelectItem key={e.id} value={e.id}>{e.title_en || e.title_sl}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -205,13 +234,14 @@ export default function Bookings() {
                   const dep = formDepartures.find(d => d.id === v);
                   setForm({
                     ...form,
-                    departure_id: v,
-                    departure_date: dep?.start_at ? dep.start_at.slice(0, 10) : form.departure_date,
-                    departure_time: dep?.start_at ? dep.start_at.slice(11, 16) : form.departure_time,
+                    departure_id: dep?.id,
+                    departure_date: dep?.start_at ? dep.start_at.slice(0, 10) : '',
+                    departure_time: dep?.start_at ? dep.start_at.slice(11, 16) : '',
                   });
                 }}>
                   <SelectTrigger><SelectValue placeholder="Izberi termin (ali vnesi datum ročno spodaj)" /></SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="manual">Ročni vnos datuma</SelectItem>
                     {[...formDepartures].sort((a, b) => (a.start_at || '').localeCompare(b.start_at || '')).map(d => (
                       <SelectItem key={d.id} value={d.id}>
                         {d.start_at ? format(new Date(d.start_at), 'd. M. yyyy HH:mm') : '—'} · prosto {d.capacity_remaining ?? d.capacity_total ?? '—'}
@@ -232,11 +262,11 @@ export default function Bookings() {
             </div>
             <div className="grid grid-cols-3 gap-4">
               <div className="space-y-1.5"><Label>Date</Label>
-                <Input type="date" value={form.departure_date || ''} onChange={e => setForm({...form, departure_date: e.target.value})} /></div>
+                <Input type="date" disabled={!!form.departure_id} value={form.departure_date || ''} onChange={e => setForm({...form, departure_date: e.target.value})} /></div>
               <div className="space-y-1.5"><Label>Adults</Label>
-                <Input type="number" value={form.adults || ''} onChange={e => setForm({...form, adults: parseInt(e.target.value) || 0, total_pax: (parseInt(e.target.value) || 0) + (form.children || 0)})} /></div>
+                <Input type="number" value={form.adults || ''} onChange={e => setForm({...form, adults: Number(e.target.value), total_pax: (Number(e.target.value)) + (form.children || 0)})} /></div>
               <div className="space-y-1.5"><Label>Children</Label>
-                <Input type="number" value={form.children || ''} onChange={e => setForm({...form, children: parseInt(e.target.value) || 0, total_pax: (form.adults || 0) + (parseInt(e.target.value) || 0)})} /></div>
+                <Input type="number" value={form.children || ''} onChange={e => setForm({...form, children: Number(e.target.value), total_pax: (form.adults || 0) + (Number(e.target.value))})} /></div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5"><Label>Gross Total (€)</Label>
@@ -270,16 +300,17 @@ export default function Bookings() {
               </div>
             )}
           </div>
+          {invalid && <p role="status" className="text-sm text-amber-800">{invalid}</p>}
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={() => createMutation.mutate(form)} disabled={createMutation.isPending}>Create</Button>
+            <Button onClick={() => createMutation.mutate(form)} disabled={!!invalid || createMutation.isPending}>Create</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Booking Detail Dialog */}
-      <Dialog open={!!selectedBooking} onOpenChange={() => { setSelectedBooking(null); setShowInvoiceForm(false); }}>
-        <DialogContent className="max-w-lg">
+      <Dialog open={!!selectedBooking} onOpenChange={() => { setSelectedBooking(null); setShowInvoiceForm(false); setShowEmailCompose(false); }}>
+        <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>Podrobnosti rezervacije</DialogTitle></DialogHeader>
           {selectedBooking && (() => {
             const linkedInvoice = invoices.find(i => i.id === selectedBooking.invoice_id);
@@ -297,7 +328,7 @@ export default function Bookings() {
                 </div>
 
                 <div className="flex gap-2">
-                  <Select defaultValue={selectedBooking.status} onValueChange={v => updateMutation.mutate({ id: selectedBooking.id, data: { status: v }})}>
+                  <Select disabled={userRole === 'accountant' || updateMutation.isPending} value={selectedBooking.status} onValueChange={v => updateMutation.mutate({ id: selectedBooking.id, data: { status: v }})}>
                     <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="pending">Pending</SelectItem>
@@ -338,7 +369,7 @@ export default function Bookings() {
                 {/* Invoice Section */}
                 <div className="border-t pt-4">
                   <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">🧾 Račun</p>
-                  {linkedInvoice ? (
+                  {!linkedInvoice && userRole === 'staff' ? <p className="text-sm text-gray-500">Račun lahko ustvari skrbnik ali računovodja.</p> : linkedInvoice ? (
                     <div className="flex items-center justify-between bg-gray-50 rounded-lg p-3">
                       <div>
                         <p className="text-sm font-medium text-[#1a5c38]">{linkedInvoice.invoice_number}</p>

@@ -1,3 +1,4 @@
+import { allRows } from '@/lib/operations';
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/workspace';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -19,7 +20,7 @@ import { toast } from 'sonner';
 import InvoiceProviderActions from '../components/invoicing/InvoiceProviderActions';
 
 export default function Invoices() {
-  const { currentTenant } = useTenant();
+  const { currentTenant, userRole } = useTenant();
   const tenantId = currentTenant?.id;
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState('all');
@@ -35,7 +36,7 @@ export default function Invoices() {
 
   const { data: invoices = [], isLoading } = useQuery({
     queryKey: ['invoices', tenantId],
-    queryFn: () => base44.entities.Invoice.filter({ tenant_id: tenantId }, '-created_date'),
+    queryFn: () => allRows('Invoice', tenantId, '-created_date'),
     enabled: !!tenantId,
   });
 
@@ -47,7 +48,7 @@ export default function Invoices() {
 
   const { data: bookings = [] } = useQuery({
     queryKey: ['bookings', tenantId],
-    queryFn: () => base44.entities.Booking.filter({ tenant_id: tenantId }),
+    queryFn: () => allRows('Booking', tenantId),
     enabled: !!tenantId,
   });
 
@@ -62,13 +63,14 @@ export default function Invoices() {
       if (res?.error) throw new Error(res.error);
       return res.invoice;
     },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['invoices'] }); setShowForm(false); },
+    onSuccess: () => { queryClient.invalidateQueries(); setShowForm(false); },
     onError: (e) => toast.error(e.message || 'Napaka pri ustvarjanju računa'),
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.Invoice.update(id, data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['invoices'] }),
+    onSuccess: () => queryClient.invalidateQueries(),
+    onError: e => toast.error(e.message),
   });
 
   useEffect(() => {
@@ -102,7 +104,7 @@ export default function Invoices() {
       description: `${booking.experience_title} – ${booking.departure_date || ''} (${booking.total_pax || booking.adults} pax)`,
       qty: booking.total_pax || booking.adults || 1,
       unit_price_net: (booking.net_total || booking.gross_total || 0) / Math.max(booking.total_pax || booking.adults || 1, 1),
-      vat_rate: currentTenant?.default_vat_rate || 0.095,
+      vat_rate: currentTenant?.default_vat_rate ?? 0.095,
       vat_amount: 0,
       line_total_gross: booking.gross_total || 0,
     }]);
@@ -116,13 +118,13 @@ export default function Invoices() {
       tenant_id: tenantId, invoice_type: 'invoice', status: 'draft', language: 'sl',
       issue_date: today, due_date: due, currency: 'EUR', reverse_charge: false,
     });
-    setLines([{ description: '', qty: 1, unit_price_net: 0, vat_rate: currentTenant?.default_vat_rate || 0.095, vat_amount: 0, line_total_gross: 0 }]);
+    setLines([{ description: '', qty: 1, unit_price_net: 0, vat_rate: currentTenant?.default_vat_rate ?? 0.095, vat_amount: 0, line_total_gross: 0 }]);
     setShowForm(true);
   };
 
   const recalcLine = (line) => {
-    const net = line.qty * line.unit_price_net;
-    const vat = line.reverse_charge ? 0 : net * line.vat_rate;
+    const net = Math.round(line.qty * line.unit_price_net * 100) / 100;
+    const vat = line.reverse_charge ? 0 : Math.round(net * line.vat_rate * 100) / 100;
     return { ...line, vat_amount: vat, line_total_gross: net + vat };
   };
 
@@ -133,16 +135,18 @@ export default function Invoices() {
     setLines(updated);
   };
 
-  const addLine = () => setLines([...lines, { description: '', qty: 1, unit_price_net: 0, vat_rate: currentTenant?.default_vat_rate || 0.095, vat_amount: 0, line_total_gross: 0 }]);
+  const addLine = () => setLines([...lines, { description: '', qty: 1, unit_price_net: 0, vat_rate: currentTenant?.default_vat_rate ?? 0.095, vat_amount: 0, line_total_gross: 0 }]);
   const removeLine = (i) => setLines(lines.filter((_, idx) => idx !== i));
 
   const totals = lines.reduce((acc, l) => ({
-    net: acc.net + (l.qty * l.unit_price_net),
+    net: acc.net + Math.round(l.qty * l.unit_price_net * 100) / 100,
     vat: acc.vat + (l.vat_amount || 0),
     gross: acc.gross + (l.line_total_gross || 0),
   }), { net: 0, vat: 0, gross: 0 });
 
   const handleSave = () => {
+    if (!lines.length || lines.some(l => !l.description?.trim() || !(l.qty > 0) || !Number.isFinite(l.unit_price_net))) return toast.error('Preverite opise in količine postavk.');
+    if (form.due_date && form.issue_date && form.due_date < form.issue_date) return toast.error('Rok plačila je pred datumom izdaje.');
     const companyData = form.company_id ? companies.find(c => c.id === form.company_id) : null;
     createMutation.mutate({
       ...form,
@@ -232,7 +236,7 @@ export default function Invoices() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <Input placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56" />
         </div>
-        <Button onClick={openCreate} size="sm" className="gap-2">
+        <Button disabled={userRole === 'staff'} onClick={openCreate} size="sm" className="gap-2">
           <Plus className="w-4 h-4" /> New Invoice
         </Button>
       </PageHeader>
