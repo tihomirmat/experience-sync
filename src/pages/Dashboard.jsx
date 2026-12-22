@@ -13,6 +13,7 @@ export default function Dashboard(){
  if(failed||[dep,inq,wait].some(x=>x.isError))return <Box title="Pregleda ni bilo mogoče naložiti"><button className="es-light" onClick={()=>location.reload()}>Osveži podatke</button></Box>;
  if(loading||dep.isLoading||inq.isLoading||wait.isLoading)return <p role="status">Pripravljam pregled …</p>;
  const day=today(t),month=day.slice(0,7),now=localTime(new Date().toISOString(),t.timezone);
+ /** @type {Array<Record<string,any>>} */
  const ds=(dep.data||[]).map(d=>({...d,local:localTime(d.start_at,t.timezone)})).sort((a,b)=>a.local.localeCompare(b.local));
  const current=ds.filter(d=>d.local.startsWith(month)&&d.status!=='cancelled');
  const capacity=current.reduce((s,d)=>s+(d.capacity_total||0),0),left=current.reduce((s,d)=>s+(d.capacity_remaining??d.capacity_total??0),0);
@@ -24,6 +25,7 @@ export default function Dashboard(){
  const visits=sales(bookings).filter(b=>b.departure_date===day).sort((a,b)=>(a.departure_time||'').localeCompare(b.departure_time||''));
  const people=visits.reduce((n,b)=>n+(b.total_pax||0),0);
  const daily=calculate(bookings,expenses,payments,invoices,day),totals=calculate(bookings,expenses,payments,invoices,month);
+ /** @type {Array<any[]>} */
  const actions=[[Inbox,'Za potrditev',pending.length,'/Bookings?status=pending'],...(can?[[Users,'Nova povpraševanja',requests.length,'/Groups'],[Clock3,'Sproščena mesta za čakajoče',ready.length,'/Bookings?view=queue']]:[])];
  const date=new Date(day+'T12:00');
  return <div className="space-y-5">

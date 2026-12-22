@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/workspace';
 import { TenantProvider, useTenant } from './components/shared/TenantContext';
-import { LayoutDashboard,Map,Calendar,Inbox,Users,Wallet,Settings,ChevronDown,Menu,X,LogOut,Plus,MountainSnow,Ellipsis,ChevronRight } from 'lucide-react';
+import { LayoutDashboard,Map,Calendar,Inbox,Users,Wallet,Settings,ChevronDown,Menu,LogOut,Plus,MountainSnow,Ellipsis,ChevronRight } from 'lucide-react';
 import { Dialog,DialogContent,DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { admin,pro,expired } from './components/ops/core';

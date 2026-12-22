@@ -1,3 +1,4 @@
+import { Directory } from '@/components/ops/Public';
 import { Toaster as Notifications } from 'sonner'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -21,6 +22,8 @@ const AuthenticatedApp = () => {
   const location = useLocation();
   // Only the guest page uses the two public functions, never the administrator shell.
   if (/^\/book\/?$/i.test(location.pathname)) {
+    const params=new URLSearchParams(location.search);
+    if(params.get('ponudnik')&&!params.get('exp'))return <Directory slug={params.get('ponudnik')}/>;
     const GuestBooking = Pages.Book;
     return <GuestBooking key={new URLSearchParams(location.search).get('exp') || ''} />;
   }

@@ -48,12 +48,14 @@ export function draftsFor(rows,t,day){
 }
 export function Drafts(){
  const {currentTenant:t,userRole}=useTenant(),query=useRows('Booking');
+ const inq=useRows('GroupInquiry',userRole!=='accountant');
  const [hide,mark]=useState(()=>JSON.parse(localStorage.getItem('drafts-'+t.id)||'[]'));
  const rows=draftsFor(query.data||[],t,today(t)).filter(r=>!hide.includes(r.key));
  function save(next){mark(next);localStorage.setItem('drafts-'+t.id,JSON.stringify(next))}
  return <div className="space-y-4 max-w-3xl"><h1 className="text-2xl font-semibold">Sporočila gostom</h1><p className="text-sm text-slate-600">Osnutki za nove rezervacije se pripravijo ob odprtju pregleda. Pošiljanje potrdite v e-poštnem programu. Skriti osnutki se zapomnijo v tem brskalniku.</p>
  {admin(userRole)&&<Link className="es-light" to="/IntegrationSettings?view=messages">Nastavi obvestila</Link>}
  {hide.length>0&&<button className="es-light ml-2" onClick={()=>save([])}>Pokaži skrite</button>}
+ {(inq.data||[]).filter(i=>i.status==='new').map(i=><Box key={i.id} title={'Povpraševanje · '+i.contact_name}><Reply inquiry={i}/></Box>)}
  {query.isError?'Napaka pri nalaganju.':query.isLoading?'Nalagam …':!rows.length?<Box>Trenutno ni pripravljenih sporočil.</Box>:null}
  {rows.map(row=><Box key={row.key} title={row.subject+' · '+row.b.customer_name}><p className="whitespace-pre-line text-sm">{row.body}</p><div className="flex flex-wrap gap-2 mt-4"><a className="es-btn" href={'mailto:'+encodeURIComponent(row.b.customer_email)+'?subject='+encodeURIComponent(row.subject)+'&body='+encodeURIComponent(row.body)}>Odpri v e-pošti</a><Copy label="Kopiraj" value={row.body}/><button className="es-light" onClick={()=>save([...hide,row.key])}>Skrij</button></div></Box>)}</div>
 }

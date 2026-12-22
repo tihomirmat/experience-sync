@@ -117,3 +117,5 @@
  .es-shell main .grid-cols-7>div{min-width:0;overflow:hidden}
 }
 @media print{body:has(#bon-tisk) *{visibility:hidden}#bon-tisk,#bon-tisk *{visibility:visible!important}#bon-tisk{position:fixed;inset:30px;background:white;max-height:none;overflow:visible}}
+
+@media(max-width:767px){[role=dialog] .col-span-2{grid-column:span 1/span 1}.es-shell .es-cards td:empty{display:none}}
