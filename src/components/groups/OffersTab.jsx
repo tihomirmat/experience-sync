@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
+import { base44 } from '@/api/workspace';
+import {toast} from 'sonner';
+import {Link} from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -47,98 +49,6 @@ export default function OffersTab({ tenantId }) {
     mutationFn: /** @param {{ id:string, data:Record<string, any> }} payload */ ({ id, data }) => base44.entities.GroupOffer.update(id, data),
     onSuccess: (updated) => { queryClient.invalidateQueries({ queryKey: ['group-offers'] }); setSelected(updated); setEditForm(null); },
   });
-
-  const [converting, setConverting] = useState(false);
-  const [overbookingWarning, setOverbookingWarning] = useState(null);
-
-  const acceptMutation = useMutation({
-    mutationFn: /** @param {Record<string, any>} offer */ async (offer) => {
-      // 1. Create booking
-      const booking = await base44.entities.Booking.create({
-        tenant_id: tenantId,
-        experience_id: offer.experience_id,
-        experience_title: offer.experience_title,
-        departure_date: offer.proposed_date,
-        departure_time: offer.proposed_time,
-        status: 'confirmed',
-        customer_name: offer.contact_name,
-        customer_email: offer.contact_email,
-        company_name: offer.company_name,
-        company_vat_id: offer.company_vat_id,
-        adults: offer.group_size,
-        total_pax: offer.group_size,
-        gross_total: offer.total_price,
-        net_total: offer.total_price,
-        currency: offer.currency || 'EUR',
-        channel: 'direct',
-      });
-
-      // 2. Create proforma invoice
-      const allTenants = await base44.entities.Tenant.list();
-      const t = allTenants.find(t => t.id === tenantId);
-      const seq = (t?.invoice_seq_current || 0) + 1;
-      const invNumber = `${t?.invoice_prefix || 'PRF-'}${String(seq).padStart(6, '0')}`;
-      await base44.entities.Tenant.update(tenantId, { invoice_seq_current: seq });
-
-      const today = new Date().toISOString().split('T')[0];
-      const invoice = await base44.entities.Invoice.create({
-        tenant_id: tenantId,
-        invoice_number: invNumber,
-        invoice_type: 'proforma',
-        status: 'draft',
-        language: 'sl',
-        booking_id: booking.id,
-        customer_name: offer.contact_name,
-        company_name: offer.company_name,
-        company_vat_id: offer.company_vat_id,
-        issue_date: today,
-        currency: offer.currency || 'EUR',
-        gross_total: offer.total_price || 0,
-        net_total: offer.total_price || 0,
-        vat_total: 0,
-        lines: [{
-          description: `${offer.experience_title} – ${offer.proposed_date || ''} (${offer.group_size} oseb)`,
-          qty: offer.group_size,
-          unit_price_net: (offer.price_per_person || 0),
-          vat_rate: 0,
-          vat_amount: 0,
-          line_total_gross: offer.total_price || 0,
-        }],
-      });
-
-      // 3. Link booking → invoice
-      await base44.entities.Booking.update(booking.id, { invoice_id: invoice.id });
-
-      // 4. Update offer with all links
-      return base44.entities.GroupOffer.update(offer.id, {
-        status: 'accepted',
-        accepted_at: new Date().toISOString(),
-        booking_id: booking.id,
-        invoice_id: invoice.id,
-      });
-    },
-    onSuccess: (updated) => {
-      queryClient.invalidateQueries({ queryKey: ['group-offers'] });
-      queryClient.invalidateQueries({ queryKey: ['bookings'] });
-      queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      setSelected(updated);
-    },
-  });
-
-  const handleConvertToBooking = async (offer) => {
-    setOverbookingWarning(null);
-    // Check departure capacity if departure_id is linked
-    if (offer.departure_id) {
-      try {
-        const dep = await base44.entities.Departure.get(offer.departure_id);
-        if (dep && (dep.capacity_remaining ?? dep.capacity_total) < offer.group_size) {
-          setOverbookingWarning(`⚠️ Opozorilo: Kapaciteta termina je ${dep.capacity_remaining ?? dep.capacity_total} mest, skupina pa ima ${offer.group_size} oseb. Rezervacija bo ustvarila preobremenitev.`);
-        }
-      } catch {}
-    }
-    setConverting(true);
-    acceptMutation.mutate(offer, { onSettled: () => setConverting(false) });
-  };
 
   const openPdf = (offer) => {
     const html = generateOfferHtml(offer, tenant);
@@ -285,20 +195,7 @@ export default function OffersTab({ tenantId }) {
                 {/* Convert to Booking - prominent for accepted offers without booking */}
                 {selected.status === 'accepted' && !selected.booking_id && (
                   <div className="space-y-2">
-                    {overbookingWarning && (
-                      <div className="bg-amber-50 border border-amber-300 rounded-lg px-3 py-2 text-xs text-amber-700">
-                        {overbookingWarning}
-                      </div>
-                    )}
-                    <Button
-                      className="w-full bg-emerald-600 hover:bg-emerald-700 gap-2 text-sm font-semibold"
-                      size="sm"
-                      onClick={() => handleConvertToBooking(selected)}
-                      disabled={converting || acceptMutation.isPending}
-                    >
-                      <ArrowRight className="w-4 h-4" />
-                      {converting || acceptMutation.isPending ? 'Ustvarjam rezervacijo...' : 'Pretvori v rezervacijo + proforma'}
-                    </Button>
+                    <Link className="es-btn" to={'/Bookings?new=1&offer='+selected.id}><ArrowRight className="w-4 h-4"/>Preglej in pripravi rezervacijo</Link>
                   </div>
                 )}
 
@@ -346,8 +243,8 @@ export default function OffersTab({ tenantId }) {
                 )}
                 {selected.status !== 'accepted' && (
                   <Button className="w-full bg-emerald-600 hover:bg-emerald-700" size="sm"
-                    onClick={() => acceptMutation.mutate(selected)} disabled={acceptMutation.isPending}>
-                    {acceptMutation.isPending ? 'Ustvarjam...' : '✅ Označi kot sprejeto → ustvari rezervacijo + račun'}
+                    onClick={() => updateMutation.mutate({id:selected.id,data:{status:'accepted',accepted_at:new Date().toISOString()}})} disabled={updateMutation.isPending}>
+                    Označi ponudbo kot sprejeto
                   </Button>
                 )}
               </div>

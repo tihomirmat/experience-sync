@@ -68,7 +68,7 @@ export default function Experiences() {
 
   const handleSave = () => {
     if (!(form.title_en?.trim()||form.title_sl?.trim()) || form.base_price_from < 0 || (form.duration_minutes != null && form.duration_minutes <= 0)) return toast.error('Preverite naslov, ceno in trajanje.');
-    const data={...form,title_en:form.title_en?.trim()||form.title_sl?.trim()};
+    const data={...form,booking_slug:form.booking_slug,title_en:form.title_en?.trim()||form.title_sl?.trim()};
     if(!editing&&!data.booking_slug)data.booking_slug=data.title_en.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,65)+'-'+crypto.randomUUID().slice(0,6);
     if (form.booking_slug && !/^[a-z0-9][a-z0-9_-]{0,99}$/.test(form.booking_slug)) return toast.error('Uporabite male črke, številke in vezaje.');
     if (editing) {
