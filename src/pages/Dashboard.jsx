@@ -1,5 +1,5 @@
 import { allRows } from '@/lib/operations';
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { base44 } from '@/api/workspace';
 import { useQuery } from '@tanstack/react-query';
 import { useTenant } from '../components/shared/TenantContext';
@@ -11,10 +11,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '../utils';
 import { 
-  Inbox, FileText, Users, Calendar, TrendingUp, ArrowRight,
-  DollarSign, ShoppingBag, Globe, AlertTriangle
+  Inbox, FileText, Users, TrendingUp, ArrowRight,
+  DollarSign, ShoppingBag, AlertTriangle
 } from 'lucide-react';
-import { format, subMonths, startOfMonth, endOfMonth, getMonth, getYear } from 'date-fns';
+import { format, subMonths, getMonth, getYear } from 'date-fns';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function Dashboard() {
@@ -151,7 +151,7 @@ export default function Dashboard() {
       {/* Mini Revenue Chart */}
       <Card className="border-0 shadow-sm">
         <CardHeader className="pb-2 flex flex-row items-center justify-between">
-          <CardTitle className="text-base font-medium">Prihodek — zadnjih 6 mesecev</CardTitle>
+          <CardTitle className="text-base font-medium">Bruto prihodek v zadnjih 6 mesecih</CardTitle>
           <Link to="/Analytics" className="text-xs text-[#1a5c38] hover:underline font-medium">Vsa analitika →</Link>
         </CardHeader>
         <CardContent>

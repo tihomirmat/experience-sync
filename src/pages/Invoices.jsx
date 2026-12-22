@@ -205,14 +205,14 @@ export default function Invoices() {
     { header: 'Status', render: r => <StatusBadge status={r.status} /> },
     { header: '', render: r => (
       <div className="flex gap-1 items-center">
-        {(r.status === 'draft' || r.status === 'sent') && (
+        {userRole !== 'staff' && (r.status === 'draft' || r.status === 'sent') && (
           <Button variant="ghost" size="sm" className="h-7 text-xs text-[#1a5c38]"
             onClick={(e) => { e.stopPropagation(); updateMutation.mutate({ id: r.id, data: { status: 'paid', notes: `Plačano: ${format(new Date(), 'dd.MM.yyyy')}` }}); }}>
             ✓ Plačano
           </Button>
         )}
-        {r.status === 'draft' && (
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); updateMutation.mutate({ id: r.id, data: { status: 'sent' }}); }}>
+        {userRole !== 'staff' && r.status === 'draft' && (
+          <Button title="Označi kot poslan (brez pošiljanja e-pošte)" aria-label="Označi kot poslan" variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); updateMutation.mutate({ id: r.id, data: { status: 'sent' }}); }}>
             <Send className="w-3.5 h-3.5" />
           </Button>
         )}

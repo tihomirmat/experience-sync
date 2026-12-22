@@ -85,7 +85,7 @@ function SidebarContent({ currentPageName, onClose }) {
         <div className="px-3 py-3 border-b border-gray-100">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors text-left">
+              <button aria-label={currentTenant.name} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors text-left">
                 <div className="w-7 h-7 rounded-md bg-gray-100 flex items-center justify-center text-xs font-semibold text-gray-600">
                   {currentTenant.name?.[0]?.toUpperCase()}
                 </div>
