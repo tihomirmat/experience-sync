@@ -24,7 +24,7 @@ export default function InvoiceProviderActions({ invoice, tenantId }) {
 
   const { data: extDocs = [], refetch: refetchDocs } = useQuery({
     queryKey: ['ext-docs', invoice.id],
-    queryFn: () => base44.entities.ExternalDocument.filter({ invoice_id: invoice.id }),
+    queryFn: () => base44.entities.ExternalDocument.filter({ tenant_id: tenantId, invoice_id: invoice.id }),
     enabled: !!invoice.id,
   });
 

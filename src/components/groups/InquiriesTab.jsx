@@ -59,7 +59,7 @@ export default function InquiriesTab({ tenantId }) {
 
   const { data: linkedOffer } = useQuery({
     queryKey: ['linked-offer', selected?.offer_id],
-    queryFn: () => base44.entities.GroupOffer.filter({ id: selected.offer_id }),
+    queryFn: () => base44.entities.GroupOffer.filter({ tenant_id: tenantId, id: selected.offer_id }),
     enabled: !!selected?.offer_id,
     select: data => data[0],
   });

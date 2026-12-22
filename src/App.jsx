@@ -1,9 +1,10 @@
 import { Toaster } from "@/components/ui/toaster"
+import { Toaster as Notifications } from 'sonner'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import NavigationTracker from '@/lib/NavigationTracker'
 import { pagesConfig } from './pages.config'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, useLocation } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -17,7 +18,13 @@ const LayoutWrapper = ({ children, currentPageName }) => Layout ?
   : <>{children}</>;
 
 const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, isAuthenticated } = useAuth();
+  const location = useLocation();
+  // Only the guest page uses the two public functions, never the administrator shell.
+  if (/^\/book\/?$/i.test(location.pathname)) {
+    const GuestBooking = Pages.Book;
+    return <GuestBooking key={new URLSearchParams(location.search).get('exp') || ''} />;
+  }
 
   // Show loading spinner while checking app public settings or auth
   if (isLoadingPublicSettings || isLoadingAuth) {
@@ -39,6 +46,12 @@ const AuthenticatedApp = () => {
     }
   }
 
+  if (!isAuthenticated) return (
+    <main className="min-h-screen flex flex-col items-center justify-center gap-4">
+      <h1 className="text-xl font-semibold">Experience Sync</h1>
+      <button className="rounded-lg bg-blue-600 px-4 py-2 text-white" onClick={navigateToLogin}>Prijava v aplikacijo</button>
+    </main>
+  );
   // Render the main app
   return (
     <Routes>
@@ -74,6 +87,7 @@ function App() {
           <AuthenticatedApp />
         </Router>
         <Toaster />
+        <Notifications position="top-center" richColors closeButton />
       </QueryClientProvider>
     </AuthProvider>
   )
