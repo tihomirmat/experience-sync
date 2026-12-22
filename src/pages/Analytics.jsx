@@ -1,3 +1,4 @@
+import { allRows } from '@/lib/operations';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/workspace';
@@ -30,7 +31,7 @@ export default function Analytics() {
 
   const { data: allBookings = [], isLoading: bookingsLoading } = useQuery({
     queryKey: ['analytics-bookings', tenantId],
-    queryFn: () => base44.entities.Booking.filter({ tenant_id: tenantId }, '-departure_date', 2000),
+    queryFn: () => allRows('Booking', tenantId, '-departure_date'),
     enabled: !!tenantId,
   });
 
@@ -42,13 +43,13 @@ export default function Analytics() {
 
   const { data: customers = [] } = useQuery({
     queryKey: ['analytics-customers', tenantId],
-    queryFn: () => base44.entities.Customer.filter({ tenant_id: tenantId }),
+    queryFn: () => allRows('Customer', tenantId),
     enabled: !!tenantId,
   });
 
   const { data: allInvoices = [] } = useQuery({
     queryKey: ['analytics-invoices', tenantId],
-    queryFn: () => base44.entities.Invoice.filter({ tenant_id: tenantId }, '-created_date', 2000),
+    queryFn: () => allRows('Invoice', tenantId, '-created_date'),
     enabled: !!tenantId,
   });
 

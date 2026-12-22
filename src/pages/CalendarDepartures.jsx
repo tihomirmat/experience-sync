@@ -1,3 +1,5 @@
+import { allRows, localTime, toInstant, message } from '@/lib/operations';
+import { toast } from 'sonner';
 import React, { useState } from 'react';
 import { base44 } from '@/api/workspace';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -180,7 +182,7 @@ function DayView({ currentDate, departures }) {
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function CalendarDepartures() {
-  const { currentTenant } = useTenant();
+  const { currentTenant, userRole } = useTenant();
   const tenantId = currentTenant?.id;
   const queryClient = useQueryClient();
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -188,9 +190,9 @@ export default function CalendarDepartures() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({});
 
-  const { data: departures = [], isLoading } = useQuery({
+  const { data: items = [], isLoading } = useQuery({
     queryKey: ['departures', tenantId],
-    queryFn: () => base44.entities.Departure.filter({ tenant_id: tenantId }, 'start_at', 200),
+    queryFn: () => allRows('Departure', tenantId, 'start_at'),
     enabled: !!tenantId,
   });
 
@@ -200,12 +202,26 @@ export default function CalendarDepartures() {
     enabled: !!tenantId,
   });
 
+  const zone = currentTenant?.timezone || 'Europe/Ljubljana';
+  const departures = items.map(d => ({ ...d, start_at: localTime(d.start_at, zone), end_at: localTime(d.end_at, zone) }));
+  const start = toInstant(form.start_at,zone);
+  const end = toInstant(form.end_at,zone);
+  const invalid = !form.experience_id ? 'Izberite doživetje.' :
+    !(Date.parse(start) > Date.now()) ? 'Izberite veljaven prihodnji začetek.' :
+    form.end_at && !(Date.parse(end) > Date.parse(start)) ? 'Konec mora biti po začetku.' :
+    !Number.isInteger(form.capacity_total) || form.capacity_total < 1 ? 'Vnesite število mest (vsaj 1).' :
+    form.price_cached < 0 ? 'Cena ne sme biti negativna.' : '';
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Departure.create(data),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['departures'] }); setShowForm(false); },
+    onError: e => toast.error(message(e)),
+    onSuccess: () => { toast.success('Termin je shranjen.'); setCurrentDate(new Date(form.start_at)); queryClient.invalidateQueries({ queryKey: ['departures'] }); setShowForm(false); },
   });
 
-  const handleCreate = () => createMutation.mutate({ ...form, tenant_id: tenantId });
+  const handleCreate = () => {
+    if (invalid) return;
+    createMutation.mutate({ ...form, tenant_id: tenantId, start_at: start, end_at: end || undefined,
+      currency: experiences.find(e => e.id === form.experience_id)?.currency || 'EUR' });
+  };
 
   const navigate = (dir) => {
     if (view === 'month') setCurrentDate(d => addMonths(d, dir));
@@ -228,13 +244,13 @@ export default function CalendarDepartures() {
   return (
     <div>
       <PageHeader title="Koledar & Odhodi" subtitle="Upravljaj termine in kapaciteto">
-        <Button onClick={() => { setForm({ tenant_id: tenantId, status: 'open', currency: 'EUR' }); setShowForm(true); }} size="sm" className="gap-2">
+        <Button disabled={userRole === "accountant"} onClick={() => { setForm({ tenant_id: tenantId, status: 'open', currency: 'EUR' }); setShowForm(true); }} size="sm" className="gap-2">
           <Plus className="w-4 h-4" /> Dodaj odhod
         </Button>
       </PageHeader>
 
       {/* Nav bar */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap gap-3 items-center justify-between mb-6">
         {/* Left: prev / today / next */}
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={() => navigate(-1)}>
@@ -274,13 +290,15 @@ export default function CalendarDepartures() {
       {view === 'week' && <WeekView currentDate={currentDate} departures={departures} />}
       {view === 'day' && <DayView currentDate={currentDate} departures={departures} />}
 
+      {departures.length > 0 && !departures.some(d => d.status === 'open' && d.capacity_remaining > 0 && Date.parse(toInstant(d.start_at, zone)) > Date.now()) &&
+        <p className="rounded-lg bg-amber-50 p-3 mt-4 text-sm text-amber-900">Za spletne rezervacije ni prihodnjih prostih terminov. Dodajte nov odhod.</p>}
       {departures.length === 0 && !isLoading && (
         <EmptyState icon={Calendar} title="Ni odhodov" description="Ustvari termine ali sinhroniziraj iz booking huba." />
       )}
 
       {/* Create Dialog */}
       <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>Nov odhod</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
@@ -291,13 +309,13 @@ export default function CalendarDepartures() {
               }}>
                 <SelectTrigger><SelectValue placeholder="Izberi izkušnjo" /></SelectTrigger>
                 <SelectContent>
-                  {experiences.map(e => <SelectItem key={e.id} value={e.id}>{e.title_en || e.title_sl}</SelectItem>)}
+                  {experiences.filter(e => e.status === "active").map(e => <SelectItem key={e.id} value={e.id}>{e.title_en || e.title_sl}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>Začetek</Label>
+                <Label>Začetek ({zone})</Label>
                 <Input type="datetime-local" value={form.start_at || ''} onChange={e => setForm({ ...form, start_at: e.target.value })} />
               </div>
               <div className="space-y-1.5">
@@ -308,17 +326,18 @@ export default function CalendarDepartures() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label>Kapaciteta</Label>
-                <Input type="number" value={form.capacity_total || ''} onChange={e => setForm({ ...form, capacity_total: parseInt(e.target.value) || 0, capacity_remaining: parseInt(e.target.value) || 0 })} />
+                <Input type="number" value={form.capacity_total ?? ''} onChange={e => setForm({ ...form, capacity_total: Number(e.target.value), capacity_remaining: Number(e.target.value) })} />
               </div>
               <div className="space-y-1.5">
                 <Label>Cena (€)</Label>
-                <Input type="number" step="0.01" value={form.price_cached || ''} onChange={e => setForm({ ...form, price_cached: parseFloat(e.target.value) || 0 })} />
+                <Input type="number" step="0.01" value={form.price_cached ?? ''} onChange={e => setForm({ ...form, price_cached: e.target.value === '' ? undefined : Number(e.target.value) })} />
               </div>
             </div>
           </div>
+          {invalid && <p role="status" className="text-sm text-amber-800">{invalid}</p>}
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowForm(false)}>Prekliči</Button>
-            <Button onClick={handleCreate} disabled={createMutation.isPending}>Ustvari</Button>
+            <Button onClick={handleCreate} disabled={!!invalid || createMutation.isPending}>Ustvari</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

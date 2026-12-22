@@ -1,3 +1,5 @@
+import { toast } from 'sonner';
+import { message } from '@/lib/operations';
 import React, { useState } from 'react';
 import { base44 } from '@/api/workspace';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -16,7 +18,7 @@ import { Plus, Map, Search, Clock, MapPin, Trash2 } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 export default function Experiences() {
-  const { currentTenant } = useTenant();
+  const { currentTenant, userRole } = useTenant();
   const tenantId = currentTenant?.id;
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
@@ -31,11 +33,13 @@ export default function Experiences() {
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Experience.create(data),
+    onError: e => toast.error(message(e)),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['experiences'] }); setShowForm(false); setEditing(null); },
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.Experience.update(id, data),
+    onError: e => toast.error(message(e)),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['experiences'] }); setShowForm(false); setEditing(null); },
   });
 
@@ -44,6 +48,7 @@ export default function Experiences() {
 
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.Experience.delete(id),
+    onError: e => toast.error(message(e)),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['experiences'] }); setDeleteTarget(null); },
   });
 
@@ -60,6 +65,8 @@ export default function Experiences() {
   };
 
   const handleSave = () => {
+    if (!form.title_en?.trim() || form.base_price_from < 0 || (form.duration_minutes != null && form.duration_minutes <= 0)) return toast.error('Preverite naslov, ceno in trajanje.');
+    if (form.booking_slug && !/^[a-z0-9][a-z0-9_-]{0,99}$/.test(form.booking_slug)) return toast.error('Uporabite male črke, številke in vezaje.');
     if (editing) {
       updateMutation.mutate({ id: editing.id, data: form });
     } else {
@@ -96,7 +103,7 @@ export default function Experiences() {
     { header: 'Status', render: (row) => <StatusBadge status={row.status} /> },
     { header: '', render: (row) => (
       <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50"
-        onClick={e => { e.stopPropagation(); setDeleteTarget(row); }}>
+        disabled={userRole === 'accountant'} onClick={e => { e.stopPropagation(); setDeleteTarget(row); }}>
         <Trash2 className="w-3.5 h-3.5" />
       </Button>
     )},
@@ -111,7 +118,7 @@ export default function Experiences() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <Input placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56" />
         </div>
-        <Button onClick={openCreate} size="sm" className="gap-2">
+        <Button disabled={userRole === 'accountant'} onClick={openCreate} size="sm" className="gap-2">
           <Plus className="w-4 h-4" /> Add Experience
         </Button>
       </PageHeader>
@@ -138,6 +145,12 @@ export default function Experiences() {
               <Input value={form.title_sl || ''} onChange={e => setForm({...form, title_sl: e.target.value})} />
             </div>
 
+            <div className="col-span-2 space-y-2 rounded-lg bg-slate-50 p-3">
+              <Label htmlFor="slug">Povezava za spletne rezervacije</Label>
+              <Input id="slug" value={form.booking_slug || ''} maxLength={100} onChange={e => setForm({...form, booking_slug:e.target.value.toLowerCase().trim()})} placeholder="npr. degustacija-sirov" />
+              {editing?.booking_slug && editing.status === 'active' && <a className="text-sm text-blue-700 underline" href={'/Book?exp='+encodeURIComponent(editing.booking_slug)} target="_blank" rel="noreferrer">Odpri shranjeni obrazec za goste ↗</a>}
+              <p className="text-xs text-slate-500">Sprememba tega naslova vpliva na že deljene povezave.</p>
+            </div>
             {/* Short Descriptions */}
             <div className="col-span-2 sm:col-span-1 space-y-1.5">
               <Label>Short Description (EN)</Label>
@@ -237,7 +250,7 @@ export default function Experiences() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={createMutation.isPending || updateMutation.isPending}>
+            <Button onClick={handleSave} disabled={userRole === 'accountant' || createMutation.isPending || updateMutation.isPending}>
               {editing ? 'Update' : 'Create'}
             </Button>
           </DialogFooter>

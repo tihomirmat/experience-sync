@@ -1,3 +1,4 @@
+import { allRows } from '@/lib/operations';
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/workspace';
 import { useQuery } from '@tanstack/react-query';
@@ -22,13 +23,13 @@ export default function Dashboard() {
 
   const { data: bookings = [], isLoading: bookingsLoading } = useQuery({
     queryKey: ['bookings', tenantId],
-    queryFn: () => base44.entities.Booking.filter({ tenant_id: tenantId }, '-created_date', 50),
+    queryFn: () => allRows('Booking', tenantId, '-created_date'),
     enabled: !!tenantId,
   });
 
   const { data: invoices = [], isLoading: invoicesLoading } = useQuery({
     queryKey: ['invoices', tenantId],
-    queryFn: () => base44.entities.Invoice.filter({ tenant_id: tenantId }, '-created_date', 20),
+    queryFn: () => allRows('Invoice', tenantId, '-created_date'),
     enabled: !!tenantId,
   });
 
@@ -40,7 +41,7 @@ export default function Dashboard() {
 
   const { data: customers = [] } = useQuery({
     queryKey: ['customers-count', tenantId],
-    queryFn: () => base44.entities.Customer.filter({ tenant_id: tenantId }),
+    queryFn: () => allRows('Customer', tenantId),
     enabled: !!tenantId,
   });
 
@@ -61,7 +62,7 @@ export default function Dashboard() {
         <div className="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center mb-4">
           <ShoppingBag className="w-8 h-8 text-blue-400" />
         </div>
-        <h2 className="text-xl font-semibold mb-2">Welcome to Experience Ops</h2>
+        <h2 className="text-xl font-semibold mb-2">Welcome to Experience Sync</h2>
         <p className="text-gray-500 mb-6 text-center max-w-md">
           Create your first tenant to get started with managing experiences, bookings, and invoicing.
         </p>
@@ -99,16 +100,15 @@ export default function Dashboard() {
     const MONTHS = ['Jan','Feb','Mar','Apr','Maj','Jun','Jul','Avg','Sep','Okt','Nov','Dec'];
     return { name: MONTHS[m], month: m, year: y };
   });
-  const { data: allBookings = [] } = { data: bookings }; // reuse loaded bookings (limited to 50, sufficient for mini chart)
   const miniChartData = last6Months.map(({ name, month, year }) => {
-    const net = bookings
+    const gross = bookings
       .filter(b => {
         if (!b.departure_date) return false;
         const d = new Date(b.departure_date);
         return getMonth(d) === month && getYear(d) === year && (b.status === 'confirmed' || b.status === 'completed');
       })
-      .reduce((s, b) => s + (b.net_total || 0), 0);
-    return { name, net };
+      .reduce((s, b) => s + (b.gross_total || 0), 0);
+    return { name, gross };
   });
 
   return (
@@ -160,8 +160,8 @@ export default function Dashboard() {
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
               <XAxis dataKey="name" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 10 }} tickFormatter={v => `€${(v/1000).toFixed(0)}k`} />
-              <Tooltip formatter={v => [`€${v.toLocaleString('de-DE', { minimumFractionDigits: 2 })}`, 'Neto']} />
-              <Bar dataKey="net" fill="#1a5c38" radius={[4, 4, 0, 0]} />
+              <Tooltip formatter={v => [`€${v.toLocaleString('de-DE', { minimumFractionDigits: 2 })}`, 'Bruto']} />
+              <Bar dataKey="gross" fill="#1a5c38" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>

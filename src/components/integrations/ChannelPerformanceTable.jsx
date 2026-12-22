@@ -1,3 +1,4 @@
+import { allRows } from '@/lib/operations';
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/workspace';
@@ -20,7 +21,7 @@ export default function ChannelPerformanceTable({ tenantId }) {
 
   const { data: bookings = [], isLoading } = useQuery({
     queryKey: ['channel-perf-bookings', tenantId],
-    queryFn: () => base44.entities.Booking.filter({ tenant_id: tenantId }, '-created_date', 500),
+    queryFn: () => allRows('Booking', tenantId, '-created_date'),
     enabled: !!tenantId,
   });
 

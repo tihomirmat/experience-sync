@@ -13,4 +13,4 @@ const entities = new Proxy({}, {
     });
   }
 });
-export const base44 = { ...client, entities };
+export const base44 = { entities, auth: client.auth, functions: client.functions, integrations: client.integrations };

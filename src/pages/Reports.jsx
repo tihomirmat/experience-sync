@@ -1,3 +1,4 @@
+import { allRows } from '@/lib/operations';
 import React, { useState, useMemo } from 'react';
 import { base44 } from '@/api/workspace';
 import { useQuery } from '@tanstack/react-query';
@@ -16,18 +17,29 @@ export default function Reports() {
   const tenantId = currentTenant?.id;
   const [period, setPeriod] = useState('all');
 
-  const { data: bookings = [] } = useQuery({
+  const { data: rawBookings = [] } = useQuery({
     queryKey: ['bookings-report', tenantId],
-    queryFn: () => base44.entities.Booking.filter({ tenant_id: tenantId }, '-created_date', 500),
+    queryFn: () => allRows('Booking', tenantId, '-created_date'),
     enabled: !!tenantId,
   });
 
-  const { data: invoices = [] } = useQuery({
+  const { data: rawInvoices = [] } = useQuery({
     queryKey: ['invoices-report', tenantId],
-    queryFn: () => base44.entities.Invoice.filter({ tenant_id: tenantId }, '-created_date', 500),
+    queryFn: () => allRows('Invoice', tenantId, '-created_date'),
     enabled: !!tenantId,
   });
 
+  const now = new Date();
+  const firstMonth = period === 'quarter' ? Math.floor(now.getMonth()/3)*3 : now.getMonth();
+  const start = new Date(now.getFullYear(), firstMonth, 1);
+  const end = new Date(now.getFullYear(), firstMonth + (period === 'quarter' ? 3 : 1), 1);
+  const inPeriod = value => {
+    if (period === 'all') return true;
+    const date = new Date(String(value || '').slice(0,10) + 'T12:00:00');
+    return date >= start && date < end;
+  };
+  const bookings = rawBookings.filter(b => inPeriod(b.departure_date || b.created_date));
+  const invoices = rawInvoices.filter(i => inPeriod(i.issue_date || i.created_date));
   const confirmedBookings = bookings.filter(b => b.status === 'confirmed' || b.status === 'completed');
   const totalRevenue = confirmedBookings.reduce((sum, b) => sum + (b.gross_total || 0), 0);
   const totalVat = confirmedBookings.reduce((sum, b) => sum + (b.vat_total || 0), 0);
