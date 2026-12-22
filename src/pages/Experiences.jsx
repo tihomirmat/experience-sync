@@ -69,7 +69,7 @@ export default function Experiences() {
   const handleSave = () => {
     if (!(form.title_en?.trim()||form.title_sl?.trim()) || form.base_price_from < 0 || (form.duration_minutes != null && form.duration_minutes <= 0)) return toast.error('Preverite naslov, ceno in trajanje.');
     const data={...form,booking_slug:form.booking_slug,title_en:form.title_en?.trim()||form.title_sl?.trim()};
-    if(!editing&&!data.booking_slug)data.booking_slug=data.title_en.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,65)+'-'+crypto.randomUUID().slice(0,6);
+    if(!editing&&!data.booking_slug)data.booking_slug=(data.title_en.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,65)||'dozivetje')+'-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
     if (form.booking_slug && !/^[a-z0-9][a-z0-9_-]{0,99}$/.test(form.booking_slug)) return toast.error('Uporabite male črke, številke in vezaje.');
     if (editing) {
       updateMutation.mutate({ id: editing.id, data });
@@ -85,8 +85,8 @@ export default function Experiences() {
   const columns = [
     { header: 'Doživetje', render: (row) => (
       <div>
-        <p className="font-medium text-gray-900">{row.title_en || row.title_sl}</p>
-        {row.title_sl && row.title_en && <p className="text-xs text-gray-400">{row.title_sl}</p>}
+        <p className="font-medium text-gray-900">{row.title_sl || row.title_en}</p>
+        {row.title_sl && row.title_en && row.title_sl!==row.title_en && <p className="text-xs text-gray-400">{row.title_en}</p>}
       </div>
     )},
     { header: 'Trajanje', render: (row) => (
@@ -133,23 +133,44 @@ export default function Experiences() {
         <DataTable columns={columns} data={filtered} isLoading={isLoading} onRowClick={openEdit} />
       )}
 
-      <Dialog open={showForm} onOpenChange={setShowForm}>
+      <Dialog open={showForm} onOpenChange={v=>{if(!uploading)setShowForm(v)}}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing ? 'Uredi doživetje' : 'Novo doživetje'}</DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4">
-            {/* Titles */}
-            <div className="col-span-2 sm:col-span-1 space-y-1.5">
+<div className="col-span-2 sm:col-span-1 space-y-1.5">
               <Label>Naslov doživetja</Label>
               <Input aria-label="Naslov doživetja" value={form.title_sl || ''} onChange={e => setForm({...form, title_sl: e.target.value})} />
             </div>
-            <div className="col-span-2 sm:col-span-1 space-y-1.5">
-              <Label>Naslov v angleščini (neobvezno)</Label>
-              <Input value={form.title_en || ''} onChange={e => setForm({...form, title_en: e.target.value})} />
+<div className="col-span-2 sm:col-span-1 space-y-1.5">
+              <Label>Kratek opis</Label>
+              <Textarea value={form.short_description_sl || ''} onChange={e => setForm({...form, short_description_sl: e.target.value})} rows={2} />
             </div>
-
-            <div className="col-span-2 space-y-2 rounded-lg bg-slate-50 p-3">
+<div className="space-y-1.5">
+              <Label>Trajanje (min)</Label>
+              <Input type="number" value={form.duration_minutes || ''} onChange={e => setForm({...form, duration_minutes: parseInt(e.target.value) || 0})} />
+            </div>
+<div className="space-y-1.5">
+              <Label>Osnovna cena (€)</Label>
+              <Input type="number" step="0.01" value={form.base_price_from || ''} onChange={e => setForm({...form, base_price_from: parseFloat(e.target.value) || 0})} />
+            </div>
+<div className="space-y-1.5">
+              <Label>Status</Label>
+              <Select value={form.status || 'active'} onValueChange={v => setForm({...form, status: v})}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Aktivno</SelectItem>
+                  <SelectItem value="draft">Osnutek</SelectItem>
+                  <SelectItem value="archived">Arhivirano</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+<div className="space-y-1.5">
+              <Label>Valuta</Label>
+              <Input value={form.currency || 'EUR'} onChange={e => setForm({...form, currency: e.target.value})} />
+            </div>
+<div className="col-span-2 space-y-2 rounded-lg bg-slate-50 p-3">
               <label className="block text-sm font-medium mb-3">Naslovna fotografija
               <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} className="mt-2 block w-full text-sm" onChange={async e=>{
                 const file=e.target.files?.[0];if(!file)return;
@@ -162,106 +183,67 @@ export default function Experiences() {
               <Input id="slug" value={form.booking_slug || ''} maxLength={100} onChange={e => setForm({...form, booking_slug:e.target.value.toLowerCase().trim()})} placeholder="Pustite prazno za samodejni naslov" />
               {editing?.booking_slug && editing.status === 'active' && <a className="text-sm text-blue-700 underline" href={'/Book?exp='+encodeURIComponent(editing.booking_slug)} target="_blank" rel="noreferrer">Odpri shranjeni obrazec za goste ↗</a>}
               <p className="text-xs text-slate-500">Sprememba tega naslova vpliva na že deljene povezave.</p>
-            </div>
-            {/* Short Descriptions */}
-            <div className="col-span-2 sm:col-span-1 space-y-1.5">
-              <Label>Kratek opis (EN)</Label>
-              <Textarea value={form.short_description_en || ''} onChange={e => setForm({...form, short_description_en: e.target.value})} rows={2} />
-            </div>
-            <div className="col-span-2 sm:col-span-1 space-y-1.5">
-              <Label>Kratek opis</Label>
-              <Textarea value={form.short_description_sl || ''} onChange={e => setForm({...form, short_description_sl: e.target.value})} rows={2} />
-            </div>
-
-            {/* Full Descriptions */}
-            <div className="col-span-2 sm:col-span-1 space-y-1.5">
-              <Label>Podroben opis (EN)</Label>
-              <Textarea value={form.full_description_en || ''} onChange={e => setForm({...form, full_description_en: e.target.value})} rows={3} />
-            </div>
-            <div className="col-span-2 sm:col-span-1 space-y-1.5">
+            </div><details className="col-span-2 border-t pt-2"><summary className="text-sm cursor-pointer font-semibold text-teal-800 py-3">Lokacija in opis</summary><div className="grid gap-3 sm:grid-cols-2"><div className="col-span-2 sm:col-span-1 space-y-1.5">
               <Label>Podroben opis</Label>
               <Textarea value={form.full_description_sl || ''} onChange={e => setForm({...form, full_description_sl: e.target.value})} rows={3} />
             </div>
-
-            {/* Core fields */}
-            <div className="space-y-1.5">
-              <Label>Trajanje (min)</Label>
-              <Input type="number" value={form.duration_minutes || ''} onChange={e => setForm({...form, duration_minutes: parseInt(e.target.value) || 0})} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Osnovna cena (€)</Label>
-              <Input type="number" step="0.01" value={form.base_price_from || ''} onChange={e => setForm({...form, base_price_from: parseFloat(e.target.value) || 0})} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Status</Label>
-              <Select value={form.status || 'active'} onValueChange={v => setForm({...form, status: v})}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Aktivno</SelectItem>
-                  <SelectItem value="draft">Osnutek</SelectItem>
-                  <SelectItem value="archived">Arhivirano</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Valuta</Label>
-              <Input value={form.currency || 'EUR'} onChange={e => setForm({...form, currency: e.target.value})} />
-            </div>
-
-            {/* Meeting Point */}
-            <div className="space-y-1.5">
+<div className="space-y-1.5">
               <Label>Zbirno mesto</Label>
               <Input value={form.meeting_point_name || ''} onChange={e => setForm({...form, meeting_point_name: e.target.value})} />
             </div>
-            <div className="space-y-1.5">
+<div className="space-y-1.5">
               <Label>Naslov zbirnega mesta</Label>
               <Input value={form.meeting_point_address || ''} onChange={e => setForm({...form, meeting_point_address: e.target.value})} />
             </div>
-            <div className="space-y-1.5">
+<div className="space-y-1.5">
               <Label>Zemljepisna širina</Label>
               <Input type="number" step="any" value={form.meeting_point_lat || ''} onChange={e => setForm({...form, meeting_point_lat: parseFloat(e.target.value) || null})} />
             </div>
-            <div className="space-y-1.5">
+<div className="space-y-1.5">
               <Label>Zemljepisna dolžina</Label>
               <Input type="number" step="any" value={form.meeting_point_lng || ''} onChange={e => setForm({...form, meeting_point_lng: parseFloat(e.target.value) || null})} />
             </div>
-
-            {/* Booking URL */}
-            <div className="col-span-2 space-y-1.5">
+<div className="col-span-2 space-y-1.5">
               <Label>Neposredna rezervacijska povezava</Label>
               <Input value={form.booking_url_direct || ''} onChange={e => setForm({...form, booking_url_direct: e.target.value})} placeholder="https://..." />
-            </div>
-
-            {/* Includes / Excludes */}
-            <div className="col-span-2 sm:col-span-1 space-y-1.5">
-              <Label>Vključeno (EN)</Label>
-              <Textarea value={form.includes_en || ''} onChange={e => setForm({...form, includes_en: e.target.value})} rows={2} />
-            </div>
-            <div className="col-span-2 sm:col-span-1 space-y-1.5">
+            </div></div></details><details className="col-span-2 border-t pt-2"><summary className="text-sm cursor-pointer font-semibold text-teal-800 py-3">Vključeno, doplačila in odpoved</summary><div className="grid gap-3 sm:grid-cols-2"><div className="col-span-2 sm:col-span-1 space-y-1.5">
               <Label>Vključeno</Label>
               <Textarea value={form.includes_sl || ''} onChange={e => setForm({...form, includes_sl: e.target.value})} rows={2} />
             </div>
-            <div className="col-span-2 sm:col-span-1 space-y-1.5">
-              <Label>Doplačila (EN)</Label>
-              <Textarea value={form.excludes_en || ''} onChange={e => setForm({...form, excludes_en: e.target.value})} rows={2} />
-            </div>
-            <div className="col-span-2 sm:col-span-1 space-y-1.5">
+<div className="col-span-2 sm:col-span-1 space-y-1.5">
               <Label>Doplačila</Label>
               <Textarea value={form.excludes_sl || ''} onChange={e => setForm({...form, excludes_sl: e.target.value})} rows={2} />
             </div>
-
-            {/* Cancellation Policy */}
-            <div className="col-span-2 sm:col-span-1 space-y-1.5">
-              <Label>Pogoji odpovedi (EN)</Label>
-              <Textarea value={form.cancellation_policy_en || ''} onChange={e => setForm({...form, cancellation_policy_en: e.target.value})} rows={2} />
-            </div>
-            <div className="col-span-2 sm:col-span-1 space-y-1.5">
+<div className="col-span-2 sm:col-span-1 space-y-1.5">
               <Label>Pogoji odpovedi</Label>
               <Textarea value={form.cancellation_policy_sl || ''} onChange={e => setForm({...form, cancellation_policy_sl: e.target.value})} rows={2} />
+            </div></div></details><details className="col-span-2 border-t pt-2"><summary className="text-sm cursor-pointer font-semibold text-teal-800 py-3">Angleški prevod</summary><div className="grid gap-3 sm:grid-cols-2"><div className="col-span-2 sm:col-span-1 space-y-1.5">
+              <Label>Naslov v angleščini (neobvezno)</Label>
+              <Input value={form.title_en || ''} onChange={e => setForm({...form, title_en: e.target.value})} />
             </div>
+<div className="col-span-2 sm:col-span-1 space-y-1.5">
+              <Label>Kratek opis (EN)</Label>
+              <Textarea value={form.short_description_en || ''} onChange={e => setForm({...form, short_description_en: e.target.value})} rows={2} />
+            </div>
+<div className="col-span-2 sm:col-span-1 space-y-1.5">
+              <Label>Podroben opis (EN)</Label>
+              <Textarea value={form.full_description_en || ''} onChange={e => setForm({...form, full_description_en: e.target.value})} rows={3} />
+            </div>
+<div className="col-span-2 sm:col-span-1 space-y-1.5">
+              <Label>Vključeno (EN)</Label>
+              <Textarea value={form.includes_en || ''} onChange={e => setForm({...form, includes_en: e.target.value})} rows={2} />
+            </div>
+<div className="col-span-2 sm:col-span-1 space-y-1.5">
+              <Label>Doplačila (EN)</Label>
+              <Textarea value={form.excludes_en || ''} onChange={e => setForm({...form, excludes_en: e.target.value})} rows={2} />
+            </div>
+<div className="col-span-2 sm:col-span-1 space-y-1.5">
+              <Label>Pogoji odpovedi (EN)</Label>
+              <Textarea value={form.cancellation_policy_en || ''} onChange={e => setForm({...form, cancellation_policy_en: e.target.value})} rows={2} />
+            </div></div></details>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowForm(false)}>Prekliči</Button>
+            <Button variant="outline" disabled={uploading} onClick={() => setShowForm(false)}>Prekliči</Button>
             <Button onClick={handleSave} disabled={uploading || userRole === 'accountant' || createMutation.isPending || updateMutation.isPending}>
               {editing ? 'Shrani' : 'Ustvari'}
             </Button>

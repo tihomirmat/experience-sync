@@ -1,3 +1,7 @@
+import {Link} from 'react-router-dom';
+import {allRows,message} from '@/lib/operations';
+import {dateSL,euro} from '@/components/ops/core';
+import {toast} from 'sonner';
 import React, { useState } from 'react';
 import { base44 } from '@/api/workspace';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -17,7 +21,7 @@ import CustomerSequencesTab from '../components/customers/CustomerSequencesTab';
 import CustomerExtendedProfile from '../components/customers/CustomerExtendedProfile';
 
 export default function Customers() {
-  const { currentTenant } = useTenant();
+  const { currentTenant,userRole } = useTenant();
   const tenantId = currentTenant?.id;
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
@@ -28,18 +32,20 @@ export default function Customers() {
 
   const { data: customers = [], isLoading } = useQuery({
     queryKey: ['customers', tenantId],
-    queryFn: () => base44.entities.Customer.filter({ tenant_id: tenantId }, '-created_date'),
+    queryFn: () => allRows('Customer',tenantId),
     enabled: !!tenantId,
   });
 
+  const history=useQuery({queryKey:['customer-visits',tenantId,selectedCustomer?.id],queryFn:async()=>(await allRows('Booking',tenantId,'-departure_date')).filter(b=>b.customer_id===selectedCustomer?.id),enabled:!!selectedCustomer?.id});
   const saveMutation = useMutation({
+    onError:e=>toast.error(message(e)),
     mutationFn: /** @param {Record<string, any>} data */ (data) => editing
       ? base44.entities.Customer.update(editing.id, data)
       : base44.entities.Customer.create(data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['customers'] }); setShowForm(false); setEditing(null); },
   });
 
-  const openCreate = () => { setForm({ tenant_id: tenantId }); setEditing(null); setShowForm(true); };
+  const openCreate = () => { if(userRole==='accountant')return; setForm({ tenant_id: tenantId }); setEditing(null); setShowForm(true); };
   React.useEffect(()=>{if(new URLSearchParams(location.search).has('new'))openCreate()},[]);
   const openEdit = (c) => { setEditing(c); setSelectedCustomer(c); };
 
@@ -74,7 +80,7 @@ export default function Customers() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <Input placeholder="Išči stranko" value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56" />
         </div>
-        <Button onClick={openCreate} size="sm" className="gap-2">
+        <Button disabled={userRole==='accountant'} onClick={openCreate} size="sm" className="gap-2">
           <Plus className="w-4 h-4" /> Dodaj stranko
         </Button>
       </PageHeader>
@@ -125,7 +131,7 @@ export default function Customers() {
             <Tabs defaultValue="profile">
               <TabsList className="bg-gray-100/70 mb-4">
                 <TabsTrigger value="profile">Profil</TabsTrigger>
-                <TabsTrigger value="crm">CRM razširitev</TabsTrigger>
+                <TabsTrigger value="visits">Obiski</TabsTrigger><TabsTrigger value="crm">CRM razširitev</TabsTrigger>
                 <TabsTrigger value="email">E-pošta</TabsTrigger>
                 <TabsTrigger value="sequences">Sekvence</TabsTrigger>
               </TabsList>
@@ -150,7 +156,10 @@ export default function Customers() {
                 </div>
               </TabsContent>
 
-              <TabsContent value="crm">
+              <TabsContent value="visits">
+                  {history.isLoading?'Nalagam obiske …':history.isError?'Napaka pri nalaganju.':!history.data?.length?'Ni povezanih rezervacij.':history.data.map(b=><Link className="flex items-center justify-between gap-3 py-3 border-b" key={b.id} to={'/Bookings?id='+b.id}><span>{b.experience_title}<br/><small>{dateSL(b.departure_date)} · {({pending:'Čaka',confirmed:'Potrjeno',cancelled:'Odpovedano',completed:'Opravljeno',no_show:'Neudeležba'})[b.status]}</small></span><b>{euro(b.gross_total,b.currency||'EUR')}</b></Link>)}
+                </TabsContent>
+                <TabsContent value="crm">
                 <CustomerExtendedProfile customer={selectedCustomer} />
               </TabsContent>
 

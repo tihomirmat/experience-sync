@@ -227,6 +227,9 @@ try{
   await nav('/Bookings?view=drafts');const s=await body();assert(s.includes('Se vidimo jutri · Prihod')&&s.includes('Potrditev rezervacije · Prihod')&&s.includes('Hvala za obisk · Obisk')&&!s.includes('Izbris'));
   assert.equal(records.EmailMessage?.length||0,0);
  });
+ await test('customer visits linked to reservation',async()=>{
+   await nav('/Customers');await page.getByText('Telefon Test',{exact:true}).first().click();await page.getByRole('tab',{name:'Obiski'}).click();await page.getByRole('dialog').getByRole('link').filter({hasText:'Testni izlet'}).first().click();await page.getByText('Podrobnosti rezervacije').waitFor();
+ });
  await test('new provider with no previous membership',async()=>{
   Object.assign(current,{id:'newUser',role:'user',email:'new@example.invalid'});await nav('/');
   await page.getByLabel('Naziv ponudnika').fill('Nova kmetija');await btn('Začni 30-dnevni preizkus').click();
