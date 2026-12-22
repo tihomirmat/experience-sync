@@ -15,7 +15,7 @@ function StatCard({ label, value, color }) {
   );
 }
 
-export default function InvoiceFinanceSection({ invoices, bookings, tenantId }) {
+export default function InvoiceFinanceSection({ invoices, bookings }) {
   const queryClient = useQueryClient();
 
   const now = new Date();
@@ -34,7 +34,7 @@ export default function InvoiceFinanceSection({ invoices, bookings, tenantId }) 
     .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''));
 
   const markPaidMutation = useMutation({
-    mutationFn: ({ id }) => base44.entities.Invoice.update(id, {
+    mutationFn: /** @param {{ id:string }} payload */ ({ id }) => base44.entities.Invoice.update(id, {
       status: 'paid',
       notes: `Plačano: ${format(new Date(), 'dd.MM.yyyy')}`,
     }),

@@ -22,7 +22,7 @@ function applyVariables(text, ctx) {
     .replace(/\{\{tenant_name\}\}/g, ctx.tenant_name || '');
 }
 
-export default function EmailCompose({ tenantId, initialTo = '', initialSubject = '', initialBody = '', contextData = {}, onClose, onSent }) {
+export default function EmailCompose({ tenantId, initialTo = '', initialSubject = '', initialBody = '', contextData = /** @type {Record<string, string>} */ ({}), onClose, onSent = undefined }) {
   const queryClient = useQueryClient();
   const [showCc, setShowCc] = useState(false);
   const [showBcc, setShowBcc] = useState(false);

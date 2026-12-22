@@ -24,7 +24,7 @@ export default function Customers() {
   const [editing, setEditing] = useState(null);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [search, setSearch] = useState('');
-  const [form, setForm] = useState({});
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({}));
 
   const { data: customers = [], isLoading } = useQuery({
     queryKey: ['customers', tenantId],
@@ -33,7 +33,7 @@ export default function Customers() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data) => editing
+    mutationFn: /** @param {Record<string, any>} data */ (data) => editing
       ? base44.entities.Customer.update(editing.id, data)
       : base44.entities.Customer.create(data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['customers'] }); setShowForm(false); setEditing(null); },
@@ -150,7 +150,7 @@ export default function Customers() {
               </TabsContent>
 
               <TabsContent value="crm">
-                <CustomerExtendedProfile customer={selectedCustomer} tenantId={tenantId} />
+                <CustomerExtendedProfile customer={selectedCustomer} />
               </TabsContent>
 
               <TabsContent value="email">

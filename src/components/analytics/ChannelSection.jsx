@@ -49,7 +49,6 @@ export default function ChannelSection({ bookings }) {
     }))
     .sort((a, b) => b.net - a.net);
 
-  const totalBookings = active.length;
 
   return (
     <div className="space-y-4">

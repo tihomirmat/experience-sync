@@ -31,8 +31,8 @@ export default function EmailSequencesTab({ tenantId }) {
   const queryClient = useQueryClient();
   const [selectedSeq, setSelectedSeq] = useState(null);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({});
-  const [stepForm, setStepForm] = useState({});
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({}));
+  const [stepForm, setStepForm] = useState(/** @type {Record<string, any>} */ ({}));
   const [showStepForm, setShowStepForm] = useState(false);
 
   const { data: sequences = [], isLoading } = useQuery({
@@ -60,22 +60,22 @@ export default function EmailSequencesTab({ tenantId }) {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data) => base44.entities.EmailSequence.create({ ...data, tenant_id: tenantId }),
+    mutationFn: /** @param {Record<string, any>} data */ (data) => base44.entities.EmailSequence.create({ ...data, tenant_id: tenantId }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['email-sequences'] }); setShowForm(false); },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.EmailSequence.update(id, data),
+    mutationFn: /** @param {{ id:string, data:Record<string, any> }} payload */ ({ id, data }) => base44.entities.EmailSequence.update(id, data),
     onSuccess: (updated) => { queryClient.invalidateQueries({ queryKey: ['email-sequences'] }); setSelectedSeq(updated); },
   });
 
   const saveStepMutation = useMutation({
-    mutationFn: (data) => base44.entities.EmailSequenceStep.create({ ...data, tenant_id: tenantId, sequence_id: selectedSeq.id }),
+    mutationFn: /** @param {Record<string, any>} data */ (data) => base44.entities.EmailSequenceStep.create({ ...data, tenant_id: tenantId, sequence_id: selectedSeq.id }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['email-sequence-steps'] }); setShowStepForm(false); },
   });
 
   const deleteStepMutation = useMutation({
-    mutationFn: (id) => base44.entities.EmailSequenceStep.delete(id),
+    mutationFn: /** @param {string} id */ (id) => base44.entities.EmailSequenceStep.delete(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['email-sequence-steps'] }),
   });
 

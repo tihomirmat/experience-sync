@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function PageHeader({ title, subtitle, actions, children }) {
+export default function PageHeader({ title, subtitle, actions = undefined, children = undefined }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
       <div>

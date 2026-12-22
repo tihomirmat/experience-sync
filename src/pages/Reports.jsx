@@ -42,7 +42,6 @@ export default function Reports() {
   const confirmedBookings = bookings.filter(b => b.status === 'confirmed' || b.status === 'completed');
   const totalRevenue = confirmedBookings.reduce((sum, b) => sum + (b.gross_total || 0), 0);
   const totalVat = confirmedBookings.reduce((sum, b) => sum + (b.vat_total || 0), 0);
-  const totalCommission = confirmedBookings.reduce((sum, b) => sum + (b.commission_total || 0), 0);
   const totalPax = confirmedBookings.reduce((sum, b) => sum + (b.total_pax || b.adults || 0), 0);
   const avgBookingValue = confirmedBookings.length > 0 ? totalRevenue / confirmedBookings.length : 0;
 

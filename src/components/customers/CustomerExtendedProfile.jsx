@@ -19,7 +19,7 @@ const CATEGORY_COLORS = {
 // Fields live directly on Customer (the separate CustomerExtended entity is deprecated)
 const PROFILE_FIELDS = ['birthdate', 'country', 'language', 'source', 'tags', 'allergies', 'category', 'next_followup_date', 'last_contact_date'];
 
-export default function CustomerExtendedProfile({ customer, tenantId }) {
+export default function CustomerExtendedProfile({ customer }) {
   const queryClient = useQueryClient();
   const [tagInput, setTagInput] = useState('');
   const [form, setForm] = useState(null);
@@ -40,7 +40,7 @@ export default function CustomerExtendedProfile({ customer, tenantId }) {
   }, [customer?.id]);
 
   const saveMutation = useMutation({
-    mutationFn: (data) => {
+    mutationFn: /** @param {Record<string, any>} data */ (data) => {
       const payload = {};
       for (const key of PROFILE_FIELDS) {
         if (data[key] !== '' && data[key] !== undefined) payload[key] = data[key];

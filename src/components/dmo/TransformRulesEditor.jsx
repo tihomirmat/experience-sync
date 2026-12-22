@@ -14,7 +14,7 @@ const RULE_TEMPLATES = [
 ];
 
 export default function TransformRulesEditor({ value, onChange }) {
-  const [rules, setRules] = useState({});
+  const [rules, setRules] = useState(/** @type {Record<string, any>} */ ({}));
 
   useEffect(() => {
     if (!value) { setRules({}); return; }

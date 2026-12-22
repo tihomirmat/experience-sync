@@ -29,9 +29,9 @@ export default function Bookings() {
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState(null);
-  const [form, setForm] = useState({});
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({}));
   const [showInvoiceForm, setShowInvoiceForm] = useState(false);
-  const [invoiceForm, setInvoiceForm] = useState({});
+  const [invoiceForm, setInvoiceForm] = useState(/** @type {Record<string, any>} */ ({}));
   const [showEmailCompose, setShowEmailCompose] = useState(false);
 
   const { data: bookings = [], isLoading } = useQuery({
@@ -53,7 +53,7 @@ export default function Bookings() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: /** @param {Record<string, any>} data */ async (data) => {
       // Server-side: capacity check, find-or-create Customer, departure link
       const { data: res } = await base44.functions.invoke('createBooking', {
         tenant_id: tenantId,
@@ -80,7 +80,7 @@ export default function Bookings() {
 
   const zone = currentTenant?.timezone || 'Europe/Ljubljana';
   const formDepartures = depRows.filter(d => Date.parse(/Z$|[+-]\d\d:?\d\d$/.test(d.start_at) ? d.start_at : toInstant(d.start_at,zone)) > Date.now() && (d.capacity_remaining ?? d.capacity_total) > 0)
-    .map(d => ({ ...d, start_at: localTime(d.start_at,zone) }));
+    .map(d => ({ ...d, id: d.id, capacity_remaining: d.capacity_remaining, capacity_total: d.capacity_total, start_at: localTime(d.start_at, zone) }));
   const dep = formDepartures.find(d => d.id === form.departure_id);
   const pax = form.adults + form.children;
   const invalid = !form.experience_id ? 'Izberite doživetje.' :
@@ -99,7 +99,7 @@ export default function Bookings() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({id, data}) => {
+    mutationFn: /** @param {{id:string, data:Record<string, any>}} payload */ async ({id, data}) => {
       const result = await base44.functions.invoke('createBooking',{ tenant_id: tenantId, booking_id: id, status: data.status });
       if (!result.data?.booking) throw new Error(result.data?.error || 'Sprememba ni uspela.');
       return result.data.booking;
@@ -113,7 +113,7 @@ export default function Bookings() {
   });
 
   const createInvoiceMutation = useMutation({
-    mutationFn: async ({ booking, formData }) => {
+    mutationFn: /** @param {{ booking:Record<string, any>, formData:Record<string, any> }} payload */ async ({ booking, formData }) => {
       // Invoice number is allocated server-side (atomic, no duplicates)
       const { data: res } = await base44.functions.invoke('createInvoice', {
         tenant_id: tenantId,

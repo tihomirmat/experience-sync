@@ -18,7 +18,7 @@ export default function Companies() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
-  const [form, setForm] = useState({});
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({}));
 
   const { data: companies = [], isLoading } = useQuery({
     queryKey: ['companies', tenantId],
@@ -27,7 +27,7 @@ export default function Companies() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data) => editing 
+    mutationFn: /** @param {Record<string, any>} data */ (data) => editing 
       ? base44.entities.Company.update(editing.id, data)
       : base44.entities.Company.create(data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['companies'] }); setShowForm(false); setEditing(null); },

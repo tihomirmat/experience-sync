@@ -41,7 +41,7 @@ const navItems = [
   { name: 'Settings', icon: Settings, page: 'IntegrationSettings' },
 ];
 
-function SidebarContent({ currentPageName, onClose }) {
+function SidebarContent({ currentPageName, onClose = undefined }) {
   const { currentTenant, tenants, switchTenant, userRole } = useTenant();
 
   const { data: unpaidInvoices = [] } = useQuery({

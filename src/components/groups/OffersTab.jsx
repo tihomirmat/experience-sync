@@ -44,7 +44,7 @@ export default function OffersTab({ tenantId }) {
   const tenant = tenants.find(t => t.id === tenantId);
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.GroupOffer.update(id, data),
+    mutationFn: /** @param {{ id:string, data:Record<string, any> }} payload */ ({ id, data }) => base44.entities.GroupOffer.update(id, data),
     onSuccess: (updated) => { queryClient.invalidateQueries({ queryKey: ['group-offers'] }); setSelected(updated); setEditForm(null); },
   });
 
@@ -52,7 +52,7 @@ export default function OffersTab({ tenantId }) {
   const [overbookingWarning, setOverbookingWarning] = useState(null);
 
   const acceptMutation = useMutation({
-    mutationFn: async (offer) => {
+    mutationFn: /** @param {Record<string, any>} offer */ async (offer) => {
       // 1. Create booking
       const booking = await base44.entities.Booking.create({
         tenant_id: tenantId,

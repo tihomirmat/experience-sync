@@ -25,14 +25,14 @@ export default function ChannelManager({ tenantId }) {
   });
 
   const saveMutation = useMutation({
-    mutationFn: ({ data, id }) => id
+    mutationFn: /** @param {{ data:Record<string, any>, id:string }} payload */ ({ data, id }) => id
       ? base44.entities.HubConnection.update(id, data)
       : base44.entities.HubConnection.create(data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['hub-connections', tenantId] }),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.HubConnection.delete(id),
+    mutationFn: /** @param {string} id */ (id) => base44.entities.HubConnection.delete(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['hub-connections', tenantId] }),
   });
 
@@ -46,7 +46,7 @@ export default function ChannelManager({ tenantId }) {
   const activeCount = hubConnections.filter(c => c.setup_status === 'active').length;
   const lastSync = hubConnections
     .filter(c => c.last_sync_at)
-    .sort((a, b) => new Date(b.last_sync_at) - new Date(a.last_sync_at))[0]?.last_sync_at;
+    .sort((a, b) => new Date(b.last_sync_at).getTime() - new Date(a.last_sync_at).getTime())[0]?.last_sync_at;
 
   const filtered = useMemo(() => {
     return CHANNEL_CATALOG.filter(ch => {

@@ -30,7 +30,7 @@ export default function EmailTemplatesTab({ tenantId }) {
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({});
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({}));
   const [previewMode, setPreviewMode] = useState(false);
 
   const { data: templates = [], isLoading } = useQuery({
@@ -40,7 +40,7 @@ export default function EmailTemplatesTab({ tenantId }) {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data) => editing
+    mutationFn: /** @param {Record<string, any>} data */ (data) => editing
       ? base44.entities.EmailTemplate.update(editing.id, data)
       : base44.entities.EmailTemplate.create(data),
     onSuccess: () => {

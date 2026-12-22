@@ -41,7 +41,7 @@ export default function InquiriesTab({ tenantId }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [showNew, setShowNew] = useState(false);
   const [selected, setSelected] = useState(null);
-  const [form, setForm] = useState({ ...EMPTY_FORM });
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({ ...EMPTY_FORM }));
   const [internalNote, setInternalNote] = useState('');
   const [showEmailCompose, setShowEmailCompose] = useState(false);
 
@@ -65,12 +65,12 @@ export default function InquiriesTab({ tenantId }) {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.GroupInquiry.create({ ...data, tenant_id: tenantId }),
+    mutationFn: /** @param {Record<string, any>} data */ (data) => base44.entities.GroupInquiry.create({ ...data, tenant_id: tenantId }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['group-inquiries'] }); setShowNew(false); setForm({ ...EMPTY_FORM }); },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.GroupInquiry.update(id, data),
+    mutationFn: /** @param {{ id:string, data:Record<string, any> }} payload */ ({ id, data }) => base44.entities.GroupInquiry.update(id, data),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ['group-inquiries'] });
       setSelected(updated);
@@ -78,7 +78,7 @@ export default function InquiriesTab({ tenantId }) {
   });
 
   const createOfferMutation = useMutation({
-    mutationFn: async (inquiry) => {
+    mutationFn: /** @param {Record<string, any>} inquiry */ async (inquiry) => {
       const offerNumber = `PG-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
       const offer = await base44.entities.GroupOffer.create({
         tenant_id: tenantId,
@@ -107,7 +107,7 @@ export default function InquiriesTab({ tenantId }) {
   });
 
   const confirmMutation = useMutation({
-    mutationFn: (inquiry) => base44.entities.GroupInquiry.update(inquiry.id, { status: 'confirmed' }),
+    mutationFn: /** @param {Record<string, any>} inquiry */ (inquiry) => base44.entities.GroupInquiry.update(inquiry.id, { status: 'confirmed' }),
     onSuccess: (updated) => { queryClient.invalidateQueries({ queryKey: ['group-inquiries'] }); setSelected(updated); },
   });
 

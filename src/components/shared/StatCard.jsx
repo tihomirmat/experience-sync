@@ -3,7 +3,7 @@ import { Card } from '@/components/ui/card';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export default function StatCard({ title, value, change, changeLabel, icon: Icon, color = 'blue' }) {
+export default function StatCard({ title, value, change = undefined, changeLabel = undefined, icon: Icon, color = 'blue' }) {
   const colors = {
     blue: 'bg-blue-50 text-blue-600',
     green: 'bg-emerald-50 text-emerald-600',

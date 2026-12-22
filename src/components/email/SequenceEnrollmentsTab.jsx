@@ -33,7 +33,7 @@ export default function SequenceEnrollmentsTab({ tenantId }) {
   });
 
   const stopMutation = useMutation({
-    mutationFn: (id) => base44.entities.EmailSequenceEnrollment.update(id, { status: 'stopped', stopped_reason: 'Ročno ustavljeno' }),
+    mutationFn: /** @param {string} id */ (id) => base44.entities.EmailSequenceEnrollment.update(id, { status: 'stopped', stopped_reason: 'Ročno ustavljeno' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['email-enrollments-all'] }),
   });
 

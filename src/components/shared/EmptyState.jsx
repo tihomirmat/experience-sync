@@ -2,7 +2,7 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
 
-export default function EmptyState({ icon: Icon, title, description, actionLabel, onAction }) {
+export default function EmptyState({ icon: Icon, title, description, actionLabel = undefined, onAction = undefined }) {
   return (
     <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
       {Icon && (

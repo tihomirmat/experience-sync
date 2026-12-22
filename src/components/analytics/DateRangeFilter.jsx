@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { startOfMonth, endOfMonth, subDays, startOfYear, endOfYear, subMonths } from 'date-fns';
+import { startOfMonth, endOfMonth, subDays, startOfYear, endOfYear, subMonths, startOfDay, endOfDay, differenceInCalendarDays, parseISO } from 'date-fns';
 
 const PRESETS = [
   { label: 'Ta mesec', key: 'this_month' },
@@ -17,13 +17,13 @@ export function getDateRange(preset, customStart, customEnd) {
     case 'this_month':
       return { start: startOfMonth(now), end: endOfMonth(now) };
     case 'last_30':
-      return { start: subDays(now, 30), end: now };
+      return { start: startOfDay(subDays(now, 29)), end: endOfDay(now) };
     case 'last_90':
-      return { start: subDays(now, 90), end: now };
+      return { start: startOfDay(subDays(now, 89)), end: endOfDay(now) };
     case 'this_year':
       return { start: startOfYear(now), end: endOfYear(now) };
     case 'custom':
-      return { start: customStart ? new Date(customStart) : subDays(now, 30), end: customEnd ? new Date(customEnd) : now };
+      return { start: startOfDay(customStart ? parseISO(customStart) : subDays(now, 29)), end: endOfDay(customEnd ? parseISO(customEnd) : now) };
     default:
       return { start: startOfMonth(now), end: endOfMonth(now) };
   }
@@ -36,10 +36,13 @@ export function getPrevRange(preset, customStart, customEnd) {
       const prev = subMonths(now, 1);
       return { start: startOfMonth(prev), end: endOfMonth(prev) };
     }
+    case 'custom':
     case 'last_30':
-      return { start: subDays(now, 60), end: subDays(now, 30) };
-    case 'last_90':
-      return { start: subDays(now, 180), end: subDays(now, 90) };
+    case 'last_90': {
+      const {start,end} = getDateRange(preset, customStart, customEnd);
+      const days = Math.max(1, differenceInCalendarDays(end,start) + 1);
+      return { start: startOfDay(subDays(start, days)), end: endOfDay(subDays(start, 1)) };
+    }
     case 'this_year': {
       const prevYear = new Date(now.getFullYear() - 1, 0, 1);
       return { start: startOfYear(prevYear), end: endOfYear(prevYear) };

@@ -26,7 +26,7 @@ export default function EmailFolderList({ tenantId, activeFolder, onFolderChange
   });
 
   const createFolderMutation = useMutation({
-    mutationFn: (name) => base44.entities.EmailFolder.create({
+    mutationFn: /** @param {string} name */ (name) => base44.entities.EmailFolder.create({
       tenant_id: tenantId,
       name,
       slug: name.toLowerCase().replace(/\s+/g, '_'),

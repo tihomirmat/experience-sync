@@ -8,13 +8,6 @@ import EmailList from '../components/email/EmailList';
 import EmailDetail from '../components/email/EmailDetail';
 import EmailCompose from '../components/email/EmailCompose';
 
-const FOLDER_MAP = {
-  inbox: ['received', 'read'],
-  sent: ['sent', 'delivered'],
-  drafts: ['draft'],
-  archive: ['archive'],
-  trash: ['trash'],
-};
 
 export default function Email() {
   const { currentTenant } = useTenant();

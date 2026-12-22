@@ -20,7 +20,6 @@ import {
   eachDayOfInterval, isSameDay, isSameMonth
 } from 'date-fns';
 
-const VIEWS = ['month', 'week', 'day'];
 
 function DepartureChip({ dep }) {
   return (
@@ -187,7 +186,7 @@ export default function CalendarDepartures() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState('month');
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({});
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({}));
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: ['departures', tenantId],
@@ -202,7 +201,7 @@ export default function CalendarDepartures() {
   });
 
   const zone = currentTenant?.timezone || 'Europe/Ljubljana';
-  const departures = items.map(d => ({ ...d, start_at: localTime(d.start_at, zone), end_at: localTime(d.end_at, zone) }));
+  const departures = items.map(d => ({ ...d, id: d.id, status: d.status, capacity_total: d.capacity_total, capacity_remaining: d.capacity_remaining, start_at: localTime(d.start_at, zone), end_at: localTime(d.end_at, zone) }));
   const start = toInstant(form.start_at,zone);
   const end = toInstant(form.end_at,zone);
   const invalid = !form.experience_id ? 'Izberite doživetje.' :
@@ -211,7 +210,7 @@ export default function CalendarDepartures() {
     !Number.isInteger(form.capacity_total) || form.capacity_total < 1 ? 'Vnesite število mest (vsaj 1).' :
     form.price_cached < 0 ? 'Cena ne sme biti negativna.' : '';
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Departure.create(data),
+    mutationFn: /** @param {Record<string, any>} data */ (data) => base44.entities.Departure.create(data),
     onError: e => toast.error(message(e)),
     onSuccess: () => { toast.success('Termin je shranjen.'); setCurrentDate(new Date(form.start_at)); queryClient.invalidateQueries({ queryKey: ['departures'] }); setShowForm(false); },
   });

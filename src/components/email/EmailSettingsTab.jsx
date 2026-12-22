@@ -23,7 +23,7 @@ export default function EmailSettingsTab({ tenantId }) {
   });
   const [resendKey, setResendKey] = useState('');
 
-  const { data: connections = [], isLoading } = useQuery({
+  const { data: connections = [] } = useQuery({
     queryKey: ['email-connections', tenantId],
     queryFn: () => base44.entities.EmailConnection.filter({ tenant_id: tenantId }),
     enabled: !!tenantId,
@@ -34,13 +34,13 @@ export default function EmailSettingsTab({ tenantId }) {
   const activeConn = connections.find(c => c.status === 'active' && c.provider === 'resend' && c.from_email);
 
   useEffect(() => {
-    if (existingSmtp) setSmtpForm({ ...existingSmtp });
+    if (existingSmtp) setSmtpForm(prev => ({ ...prev, ...existingSmtp }));
     else if (existingResend) setSmtpForm(prev => ({ ...prev, from_name: existingResend.from_name || '', from_email: existingResend.from_email || '' }));
     setResendKey(existingResend?.resend_api_key_enc || '');
   }, [existingSmtp, existingResend]);
 
   const saveMutation = useMutation({
-    mutationFn: (data) => {
+    mutationFn: /** @param {Record<string, any>} data */ (data) => {
       if (existingSmtp) return base44.entities.EmailConnection.update(existingSmtp.id, data);
       return base44.entities.EmailConnection.create({ ...data, tenant_id: tenantId });
     },
@@ -51,7 +51,7 @@ export default function EmailSettingsTab({ tenantId }) {
   });
 
   const saveResendMutation = useMutation({
-    mutationFn: (key) => {
+    mutationFn: /** @param {string} key */ (key) => {
       const data = {
         tenant_id: tenantId,
         provider: 'resend',

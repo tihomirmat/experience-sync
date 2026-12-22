@@ -37,7 +37,6 @@ export default function DemographicsSection({ bookings, customers }) {
   // Market table from bookings
   const marketMap = {};
   const totalBookings = bookings.filter(b => b.status !== 'cancelled').length;
-  const totalNet = bookings.filter(b => b.status !== 'cancelled').reduce((s, b) => s + (b.net_total || 0), 0);
 
   bookings.filter(b => b.status !== 'cancelled').forEach(b => {
     const market = guessMarket(b.customer_email);

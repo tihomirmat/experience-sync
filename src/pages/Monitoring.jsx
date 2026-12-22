@@ -36,7 +36,7 @@ export default function Monitoring() {
   });
 
   const resolveMutation = useMutation({
-    mutationFn: (id) => base44.entities.Alert.update(id, { resolved: true, resolved_at: new Date().toISOString() }),
+    mutationFn: /** @param {string} id */ (id) => base44.entities.Alert.update(id, { resolved: true, resolved_at: new Date().toISOString() }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['alerts'] }),
   });
 

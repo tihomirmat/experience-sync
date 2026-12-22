@@ -29,7 +29,7 @@ const statusStyles = {
   critical: 'bg-red-50 text-red-700 border-red-200',
 };
 
-export default function StatusBadge({ status, className }) {
+export default function StatusBadge({ status, className = '' }) {
   const style = statusStyles[status] || 'bg-gray-50 text-gray-600 border-gray-200';
   return (
     <Badge variant="outline" className={cn('text-xs font-medium capitalize border', style, className)}>

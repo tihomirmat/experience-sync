@@ -20,7 +20,7 @@ export default function LocalPartnersTable({ tenantId }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [selectedPartner, setSelectedPartner] = useState(null);
   const [newApiKey, setNewApiKey] = useState(null);
-  const [form, setForm] = useState({ tenant_id: tenantId, partner_type: 'hotel', status: 'active', pricing_mode: 'gross', payment_terms_days: 30, commission_rate: 0 });
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({ tenant_id: tenantId, partner_type: 'hotel', status: 'active', pricing_mode: 'gross', payment_terms_days: 30, commission_rate: 0 }));
 
   const { data: partners = [], isLoading } = useQuery({
     queryKey: ['partners', tenantId],
@@ -35,12 +35,12 @@ export default function LocalPartnersTable({ tenantId }) {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Partner.create(data),
+    mutationFn: /** @param {Record<string, any>} data */ (data) => base44.entities.Partner.create(data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['partners'] }); setAddOpen(false); toast.success('Partner added'); },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Partner.update(id, data),
+    mutationFn: /** @param {{ id:string, data:Record<string, any> }} payload */ ({ id, data }) => base44.entities.Partner.update(id, data),
     onSuccess: (updated) => { queryClient.invalidateQueries({ queryKey: ['partners'] }); setSelectedPartner(updated); toast.success('Saved'); },
   });
 

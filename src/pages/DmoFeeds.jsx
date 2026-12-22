@@ -42,14 +42,14 @@ export default function DmoFeeds() {
     enabled: !!tenantId,
   });
 
-  const { data: feedProfiles = [], isLoading: feedsLoading } = useQuery({
+  const { data: feedProfiles = [] } = useQuery({
     queryKey: ['feed-profiles', tenantId],
     queryFn: () => base44.entities.PartnerFeedProfile.filter({ tenant_id: tenantId }),
     enabled: !!tenantId,
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data) => editingId
+    mutationFn: /** @param {Record<string, any>} data */ (data) => editingId
       ? base44.entities.PartnerFeedProfile.update(editingId, data)
       : base44.entities.PartnerFeedProfile.create({ ...data, tenant_id: tenantId }),
     onSuccess: () => {
@@ -61,7 +61,7 @@ export default function DmoFeeds() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.PartnerFeedProfile.delete(id),
+    mutationFn: /** @param {string} id */ (id) => base44.entities.PartnerFeedProfile.delete(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['feed-profiles', tenantId] }),
   });
 
@@ -69,7 +69,6 @@ export default function DmoFeeds() {
   const openEdit = (fp) => { setForm({ ...fp }); setEditingId(fp.id); setShowModal(true); };
 
   const activePartners = partners.filter(p => p.status === 'active');
-  const baseUrl = window.location.origin;
 
   const logColumns = [
     { header: 'Partner', render: r => {

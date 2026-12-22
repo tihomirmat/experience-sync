@@ -32,22 +32,22 @@ export default function Experiences() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Experience.create(data),
+    mutationFn: /** @param {Record<string, any>} data */ (data) => base44.entities.Experience.create(data),
     onError: e => toast.error(message(e)),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['experiences'] }); setShowForm(false); setEditing(null); },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Experience.update(id, data),
+    mutationFn: /** @param {{ id:string, data:Record<string, any> }} payload */ ({ id, data }) => base44.entities.Experience.update(id, data),
     onError: e => toast.error(message(e)),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['experiences'] }); setShowForm(false); setEditing(null); },
   });
 
-  const [form, setForm] = useState({});
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({}));
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Experience.delete(id),
+    mutationFn: /** @param {string} id */ (id) => base44.entities.Experience.delete(id),
     onError: e => toast.error(message(e)),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['experiences'] }); setDeleteTarget(null); },
   });

@@ -27,7 +27,7 @@ export default function Integrations() {
   });
 
   const saveInvMutation = useMutation({
-    mutationFn: ({ data, id }) => id
+    mutationFn: /** @param {{ data:Record<string, any>, id:string }} payload */ ({ data, id }) => id
       ? base44.entities.InvoicingConnection.update(id, data)
       : base44.entities.InvoicingConnection.create(data),
     onSuccess: () => {

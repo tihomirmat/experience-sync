@@ -2,7 +2,7 @@ import React from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 
-export default function DataTable({ columns, data, isLoading, onRowClick, emptyMessage = 'No data found' }) {
+export default function DataTable({ columns, data, isLoading = false, onRowClick = undefined, emptyMessage = 'No data found' }) {
   if (isLoading) {
     return (
       <div className="rounded-xl border bg-white overflow-hidden">

@@ -36,7 +36,7 @@ export default function InvoicingConnectionForm({ open, onClose, connection, ten
   useEffect(() => {
     if (connection) {
       setProvider(connection.provider_id || '');
-      try { setCreds(JSON.parse(connection.credentials_enc || '{}')); } catch { setCreds({}); }
+      try { setCreds(JSON.parse(connection.credentials_enc || '{}')); } catch { setCreds({ username: '', password: '', api_key: '', company_id: '', base_url: '' }); }
       try { setSettings({ vat_rate: 9.5, currency: 'EUR', language: 'sl', auto_invoice: false, auto_send: false, ...JSON.parse(connection.settings_json || '{}') }); } catch {}
     } else {
       setProvider('');

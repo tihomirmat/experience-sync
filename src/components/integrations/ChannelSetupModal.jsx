@@ -29,7 +29,7 @@ const STATUS_COLORS = {
 };
 
 export default function ChannelSetupModal({ open, onClose, connection, tenantId, onSave, onTest, testing }) {
-  const [form, setForm] = useState({});
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({}));
 
   useEffect(() => {
     if (connection) setForm({ ...connection });

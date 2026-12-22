@@ -1,6 +1,6 @@
 import { base44 as client } from '@/api/base44Client';
 // User access is resolved by the backend with the current membership on every call.
-const entities = new Proxy({}, {
+const entities = new Proxy(/** @type {typeof client.entities} */ ({}), {
   get(_, model) {
     return new Proxy({}, {
       get(_, op) {

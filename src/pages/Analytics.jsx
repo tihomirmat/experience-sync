@@ -17,7 +17,7 @@ import { format } from 'date-fns';
 function isInRange(booking, start, end) {
   const d = booking.departure_date;
   if (!d) return false;
-  const date = new Date(d);
+  const date = new Date(d.length === 10 ? d + 'T12:00:00' : d);
   return date >= start && date <= end;
 }
 
@@ -104,14 +104,13 @@ export default function Analytics() {
         bookings={filteredBookings}
         prevBookings={prevBookings}
         groupInquiries={filteredInquiries}
-        prevGroupInquiries={[]}
       />
 
       {/* Divider */}
       <div className="border-t border-gray-100" />
 
       {/* Section 1b – Invoice Finance */}
-      <InvoiceFinanceSection invoices={allInvoices} bookings={allBookings} tenantId={tenantId} />
+      <InvoiceFinanceSection invoices={allInvoices} bookings={allBookings} />
 
       {/* Divider */}
       <div className="border-t border-gray-100" />

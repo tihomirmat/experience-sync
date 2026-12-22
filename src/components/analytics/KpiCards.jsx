@@ -2,7 +2,7 @@ import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { TrendingUp, TrendingDown, Inbox, Globe, Users } from 'lucide-react';
 
-function KpiCard({ title, value, subtitle, trend, icon: Icon, iconColor }) {
+function KpiCard({ title, value, subtitle, trend = undefined, icon: Icon, iconColor }) {
   const trendPositive = trend > 0;
   return (
     <Card className="border-0 shadow-sm">
@@ -28,7 +28,7 @@ function KpiCard({ title, value, subtitle, trend, icon: Icon, iconColor }) {
   );
 }
 
-export default function KpiCards({ bookings, prevBookings, groupInquiries, prevGroupInquiries }) {
+export default function KpiCards({ bookings, prevBookings, groupInquiries }) {
   const active = bookings.filter(b => b.status === 'confirmed' || b.status === 'completed');
   const prevActive = prevBookings.filter(b => b.status === 'confirmed' || b.status === 'completed');
 

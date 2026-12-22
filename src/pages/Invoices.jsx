@@ -27,7 +27,7 @@ export default function Invoices() {
   const [channelFilter, setChannelFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({});
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({}));
   const [lines, setLines] = useState([]);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
 
@@ -53,7 +53,7 @@ export default function Invoices() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: /** @param {Record<string, any>} data */ async (data) => {
       // Invoice number is allocated server-side (atomic, no duplicates)
       const { data: res } = await base44.functions.invoke('createInvoice', {
         tenant_id: tenantId,
@@ -68,7 +68,7 @@ export default function Invoices() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Invoice.update(id, data),
+    mutationFn: /** @param {{ id:string, data:Record<string, any> }} payload */ ({ id, data }) => base44.entities.Invoice.update(id, data),
     onSuccess: () => queryClient.invalidateQueries(),
     onError: e => toast.error(e.message),
   });

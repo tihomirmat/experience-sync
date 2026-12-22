@@ -24,7 +24,7 @@ export default function Partners() {
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
-  const [form, setForm] = useState({});
+  const [form, setForm] = useState(/** @type {Record<string, any>} */ ({}));
   const [generatedKey, setGeneratedKey] = useState(null);
 
   const { data: partners = [], isLoading } = useQuery({
@@ -34,7 +34,7 @@ export default function Partners() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: /** @param {Record<string, any>} data */ async (data) => {
       if (!editing) {
         // Generate API key on create
         const key = 'pk_' + crypto.randomUUID().replace(/-/g, '');

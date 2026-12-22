@@ -27,7 +27,7 @@ export default function Dashboard() {
     enabled: !!tenantId,
   });
 
-  const { data: invoices = [], isLoading: invoicesLoading } = useQuery({
+  const { data: invoices = [] } = useQuery({
     queryKey: ['invoices', tenantId],
     queryFn: () => allRows('Invoice', tenantId, '-created_date'),
     enabled: !!tenantId,

@@ -27,7 +27,7 @@ export default function EmailDetail({ email, allEmails = [], onReply, onClose })
 
   // Thread: emails with same thread_id, sorted chronologically
   const thread = email.thread_id
-    ? allEmails.filter(e => e.thread_id === email.thread_id).sort((a, b) => new Date(a.created_date) - new Date(b.created_date))
+    ? allEmails.filter(e => e.thread_id === email.thread_id).sort((a, b) => new Date(a.created_date).getTime() - new Date(b.created_date).getTime())
     : [email];
 
   return (

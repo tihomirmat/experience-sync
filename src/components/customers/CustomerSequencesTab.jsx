@@ -31,7 +31,7 @@ export default function CustomerSequencesTab({ customer, tenantId }) {
   });
 
   const enrollMutation = useMutation({
-    mutationFn: (seqId) => base44.entities.EmailSequenceEnrollment.create({
+    mutationFn: /** @param {string} seqId */ (seqId) => base44.entities.EmailSequenceEnrollment.create({
       tenant_id: tenantId,
       sequence_id: seqId,
       customer_id: customer.id,
@@ -47,7 +47,7 @@ export default function CustomerSequencesTab({ customer, tenantId }) {
   });
 
   const stopMutation = useMutation({
-    mutationFn: (id) => base44.entities.EmailSequenceEnrollment.update(id, { status: 'stopped', stopped_reason: 'Ročno ustavil operator' }),
+    mutationFn: /** @param {string} id */ (id) => base44.entities.EmailSequenceEnrollment.update(id, { status: 'stopped', stopped_reason: 'Ročno ustavil operator' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['customer-enrollments', customer.id] }),
   });
 

@@ -19,11 +19,11 @@ import EmailTemplatesTab from '../components/email/EmailTemplatesTab';
 import EmailSequencesTab from '../components/email/EmailSequencesTab';
 
 export default function IntegrationSettings() {
-  const { currentTenant, tenants, refreshTenants } = useTenant();
+  const { currentTenant, refreshTenants } = useTenant();
   const tenantId = currentTenant?.id;
   const queryClient = useQueryClient();
   const [showTenantForm, setShowTenantForm] = useState(false);
-  const [tenantForm, setTenantForm] = useState({});
+  const [tenantForm, setTenantForm] = useState(/** @type {Record<string, any>} */ ({}));
 
   const { data: hubConnections = [] } = useQuery({
     queryKey: ['hub-connections', tenantId],
@@ -31,8 +31,8 @@ export default function IntegrationSettings() {
     enabled: !!tenantId,
   });
 
-  const [hubForm, setHubForm] = useState({ hub_type: 'bokun', status: 'active' });
-  const [invoiceSettings, setInvoiceSettings] = useState({});
+  const [hubForm, setHubForm] = useState(/** @type {Record<string, any>} */ ({ hub_type: 'bokun', status: 'active' }));
+  const [invoiceSettings, setInvoiceSettings] = useState(/** @type {Record<string, any>} */ ({}));
   const [defaultProvider, setDefaultProvider] = useState(null);
 
   const { data: invoicingConnections = [], refetch: refetchConnections } = useQuery({
@@ -65,7 +65,7 @@ export default function IntegrationSettings() {
   }, [currentTenant]);
 
   const createTenantMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: /** @param {Record<string, any>} data */ async (data) => {
       return base44.entities.Tenant.create(data);
     },
     onSuccess: () => {
@@ -76,12 +76,12 @@ export default function IntegrationSettings() {
   });
 
   const updateTenantMutation = useMutation({
-    mutationFn: (data) => base44.entities.Tenant.update(tenantId, data),
+    mutationFn: /** @param {Record<string, any>} data */ (data) => base44.entities.Tenant.update(tenantId, data),
     onSuccess: () => { refreshTenants(); toast.success('Settings saved'); },
   });
 
   const saveHubMutation = useMutation({
-    mutationFn: (data) => {
+    mutationFn: /** @param {Record<string, any>} data */ (data) => {
       const existing = hubConnections.find(h => h.hub_type === data.hub_type);
       if (existing) return base44.entities.HubConnection.update(existing.id, data);
       return base44.entities.HubConnection.create({ ...data, tenant_id: tenantId });
