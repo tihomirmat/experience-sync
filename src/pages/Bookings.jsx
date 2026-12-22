@@ -85,17 +85,28 @@ export default function Bookings() {
     .map(d => ({ ...d, id: d.id, capacity_remaining: d.capacity_remaining, capacity_total: d.capacity_total, start_at: localTime(d.start_at, zone) }));
   const dep = formDepartures.find(d => d.id === form.departure_id);
   const pax = form.adults + form.children;
+  const offerId=params.get('offer');
+  const {data:offers=[]}=useQuery({queryKey:['booking-offer',tenantId,offerId],queryFn:()=>base44.entities.GroupOffer.filter({tenant_id:tenantId,id:offerId}),enabled:!!tenantId&&!!offerId});
   const initial=React.useRef(false);
   React.useEffect(()=>{
     if(initial.current)return;
     const target=params.get('id');
     if(target&&bookings.length){setSelectedBooking(bookings.find(b=>b.id===target)||null);initial.current=true;}
+    if(offerId){
+      const o=offers[0];
+      if(!o||o.status!=='accepted'||userRole==='accountant')return;
+      initial.current=true;
+      const previous=bookings.find(r=>r.group_offer_id===o.id);
+      if(previous){setSelectedBooking(previous);return;}
+      setForm({tenant_id:tenantId,group_offer_id:o.id,status:'pending',channel:'direct',currency:o.currency||'EUR',adults:o.group_size||1,children:0,experience_id:o.experience_id||'',departure_id:o.departure_id||'',departure_date:o.proposed_date||'',departure_time:o.proposed_time||'',customer_name:o.contact_name||'',customer_email:o.contact_email||'',company_name:o.company_name||'',gross_total:o.total_price||0,_custom:true});
+      setShowForm(true);return;
+    }
     if(params.has('new')&&userRole!=='accountant'){
       initial.current=true;
       setForm({tenant_id:tenantId,status:'pending',channel:'direct',currency:'EUR',adults:1,children:0,experience_id:params.get('exp')||'',departure_id:params.get('dep')||''});setShowForm(true);
     }
-  },[bookings,tenantId,userRole]);
-  const unit=dep?.price_cached??experiences.find(x=>x.id===form.experience_id)?.base_price_from;
+  },[bookings,tenantId,userRole,offers,offerId]);
+  const unit=depRows.find(row=>row.id===dep?.id)?.price_cached??experiences.find(x=>x.id===form.experience_id)?.base_price_from;
   React.useEffect(()=>{
     if(!showForm||!form.experience_id)return;
     setForm(prev=>{
