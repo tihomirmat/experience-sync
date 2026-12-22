@@ -25,7 +25,8 @@ export default function Bookings() {
   const { currentTenant, userRole } = useTenant();
   const tenantId = currentTenant?.id;
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState('all');
+  const params=new URLSearchParams(location.search);
+  const [statusFilter, setStatusFilter] = useState(params.get('status')==='pending'?'pending':'all');
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState(null);
@@ -65,6 +66,7 @@ export default function Bookings() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bookings'] });
       queryClient.invalidateQueries({ queryKey: ['departures'] });
+      queryClient.invalidateQueries({queryKey:["ops"]});
       setShowForm(false);
       setForm({});
       toast.success('Rezervacija ustvarjena');
@@ -83,6 +85,24 @@ export default function Bookings() {
     .map(d => ({ ...d, id: d.id, capacity_remaining: d.capacity_remaining, capacity_total: d.capacity_total, start_at: localTime(d.start_at, zone) }));
   const dep = formDepartures.find(d => d.id === form.departure_id);
   const pax = form.adults + form.children;
+  const initial=React.useRef(false);
+  React.useEffect(()=>{
+    if(initial.current)return;
+    const target=params.get('id');
+    if(target&&bookings.length){setSelectedBooking(bookings.find(b=>b.id===target)||null);initial.current=true;}
+    if(params.has('new')&&userRole!=='accountant'){
+      initial.current=true;
+      setForm({tenant_id:tenantId,status:'pending',channel:'direct',currency:'EUR',adults:1,children:0,experience_id:params.get('exp')||'',departure_id:params.get('dep')||''});setShowForm(true);
+    }
+  },[bookings,tenantId,userRole]);
+  const unit=dep?.price_cached??experiences.find(x=>x.id===form.experience_id)?.base_price_from;
+  React.useEffect(()=>{
+    if(!showForm||!form.experience_id)return;
+    setForm(prev=>{
+      const gross=prev._custom?prev.gross_total:Math.round((unit||0)*pax*100)/100;
+      return {...prev,...(dep?{departure_date:dep.start_at.slice(0,10),departure_time:dep.start_at.slice(11,16)}:{}),gross_total:gross,commission_total:Math.round(gross*(prev._channelCommissionRate||0)*100)/100};
+    });
+  },[pax,unit,showForm,form.experience_id,dep?.id,dep?.start_at]);
   const invalid = !form.experience_id ? 'Izberite doživetje.' :
     !form.departure_date ? 'Izberite termin ali vnesite datum.' :
     form.departure_id && !dep ? 'Termin ni več na voljo.' :
@@ -141,37 +161,38 @@ export default function Bookings() {
       b.customer_name?.toLowerCase().includes(search.toLowerCase()) ||
       b.experience_title?.toLowerCase().includes(search.toLowerCase()) ||
       b.customer_email?.toLowerCase().includes(search.toLowerCase()) ||
+      b.customer_phone?.includes(search.trim()) ||
       b.id?.toLowerCase().endsWith(search.trim().toLowerCase()) ||
       b.hub_booking_id?.toLowerCase().includes(search.toLowerCase());
     return matchStatus && matchSearch;
   });
 
   const columns = [
-    { header: 'Customer', render: (row) => (
+    { header: 'Gost', render: (row) => (
       <div>
-        <p className="font-medium text-gray-900">{row.customer_name || 'Guest'}</p>
+        <p className="font-medium text-gray-900">{row.customer_name || 'Gost'}</p>
         <p className="text-xs text-gray-400">{row.customer_email || ''}</p>
       </div>
     )},
-    { header: 'Experience', render: (row) => (
+    { header: 'Doživetje', render: (row) => (
       <span className="text-sm">{row.experience_title || '—'}</span>
     )},
-    { header: 'Date', render: (row) => (
+    { header: 'Datum', render: (row) => (
       <span className="text-sm text-gray-600">
-        {row.departure_date ? format(new Date(row.departure_date), 'MMM d, yyyy') : '—'}
+        {row.departure_date ? format(new Date(row.departure_date), 'd. M. yyyy') : '—'}
         {row.departure_time ? ` · ${row.departure_time}` : ''}
       </span>
     )},
-    { header: 'Pax', render: (row) => (
+    { header: 'Osebe', render: (row) => (
       <div className="flex items-center gap-1 text-sm">
         <Users className="w-3.5 h-3.5 text-gray-400" />
         <span>{row.total_pax || ((row.adults || 0) + (row.children || 0))}</span>
       </div>
     )},
-    { header: 'Channel', render: (row) => (
+    { header: 'Vir', render: (row) => (
       <Badge variant="outline" className="text-xs capitalize">{row.source_channel || row.channel || 'direct'}</Badge>
     )},
-    { header: 'Total', render: (row) => (
+    { header: 'Skupaj', render: (row) => (
       <span className="font-medium">€{(row.gross_total || 0).toFixed(2)}</span>
     )},
     { header: 'Status', render: (row) => <StatusBadge status={row.status} /> },
@@ -181,31 +202,31 @@ export default function Bookings() {
 
   return (
     <div>
-      <PageHeader title="Bookings" subtitle={`${bookings.length} total bookings`}>
+      <PageHeader title="Rezervacije" subtitle={`${bookings.length} rezervacij`}>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <Input placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56" />
+          <Input placeholder="Išči po gostu ali telefonu" value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56" />
         </div>
         <Button disabled={userRole === 'accountant'} onClick={() => {
           setForm({ tenant_id: tenantId, status: 'pending', channel: 'direct', currency: 'EUR', adults: 1, children: 0 });
           setShowForm(true);
         }} size="sm" className="gap-2">
-          <Plus className="w-4 h-4" /> New Booking
+          <Plus className="w-4 h-4" /> Nova rezervacija
         </Button>
       </PageHeader>
 
       <Tabs value={statusFilter} onValueChange={setStatusFilter} className="mb-6">
         <TabsList className="bg-gray-100/70 flex-wrap h-auto justify-start">
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="pending">Pending</TabsTrigger>
-          <TabsTrigger value="confirmed">Confirmed</TabsTrigger>
-          <TabsTrigger value="completed">Completed</TabsTrigger>
-          <TabsTrigger value="cancelled">Cancelled</TabsTrigger><TabsTrigger value="no_show">No Show</TabsTrigger>
+          <TabsTrigger value="all">Vse</TabsTrigger>
+          <TabsTrigger value="pending">Čaka</TabsTrigger>
+          <TabsTrigger value="confirmed">Potrjeno</TabsTrigger>
+          <TabsTrigger value="completed">Opravljeno</TabsTrigger>
+          <TabsTrigger value="cancelled">Odpovedano</TabsTrigger><TabsTrigger value="no_show">Neudeležba</TabsTrigger>
         </TabsList>
       </Tabs>
 
       {bookings.length === 0 && !isLoading ? (
-        <EmptyState icon={Inbox} title="No bookings yet" description="Bookings will appear here when synced from your hub or created manually." />
+        <EmptyState icon={Inbox} title="Ni še rezervacij" description="Prvo rezervacijo lahko dodate ročno ali prek spletne povezave." />
       ) : (
         <DataTable columns={columns} data={filtered} isLoading={isLoading} onRowClick={setSelectedBooking} />
       )}
@@ -213,17 +234,17 @@ export default function Bookings() {
       {/* Create Booking Dialog */}
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
-          <DialogHeader><DialogTitle>New Booking</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Nova rezervacija</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label>Experience</Label>
+              <Label>Doživetje</Label>
               <Select value={form.experience_id || ''} onValueChange={v => {
                 const exp = experiences.find(e => e.id === v);
-                setForm({...form, experience_id: v, departure_id: undefined, departure_date: '', departure_time: '', experience_title: exp?.title_en || exp?.title_sl || ''});
+                setForm({...form, experience_id: v, _custom:false, departure_id: undefined, departure_date: '', departure_time: '', experience_title: exp?.title_en || exp?.title_sl || ''});
               }}>
-                <SelectTrigger><SelectValue placeholder="Select..." /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Izberite doživetje" /></SelectTrigger>
                 <SelectContent>
-                  {experiences.filter(e => e.status === "active").map(e => <SelectItem key={e.id} value={e.id}>{e.title_en || e.title_sl}</SelectItem>)}
+                  {experiences.filter(e => e.status === "active").map(e => <SelectItem key={e.id} value={e.id}>{e.title_sl || e.title_en}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -234,7 +255,7 @@ export default function Bookings() {
                   const dep = formDepartures.find(d => d.id === v);
                   setForm({
                     ...form,
-                    departure_id: dep?.id,
+                    departure_id: dep?.id, _custom:false,
                     departure_date: dep?.start_at ? dep.start_at.slice(0, 10) : '',
                     departure_time: dep?.start_at ? dep.start_at.slice(11, 16) : '',
                   });
@@ -255,27 +276,28 @@ export default function Bookings() {
               </div>
             )}
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5"><Label>Customer Name</Label>
-                <Input value={form.customer_name || ''} onChange={e => setForm({...form, customer_name: e.target.value})} /></div>
-              <div className="space-y-1.5"><Label>Email</Label>
-                <Input value={form.customer_email || ''} onChange={e => setForm({...form, customer_email: e.target.value})} /></div>
+              <div className="space-y-1.5"><Label>Ime gosta</Label>
+                <Input aria-label="Ime gosta" autoComplete="name" value={form.customer_name || ''} onChange={e => setForm({...form, customer_name: e.target.value})} /></div>
+              <div className="space-y-1.5"><Label>E-pošta</Label>
+                <Input type="email" autoComplete="email" aria-label="E-pošta" value={form.customer_email || ''} onChange={e => setForm({...form, customer_email: e.target.value})} /></div>
             </div>
             <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-1.5"><Label>Date</Label>
+              <div className="space-y-1.5"><Label>Telefon</Label><Input type="tel" aria-label="Telefon" value={form.customer_phone||''} onChange={e=>setForm({...form,customer_phone:e.target.value})}/></div>
+              <div className="space-y-1.5"><Label>Datum</Label>
                 <Input type="date" disabled={!!form.departure_id} value={form.departure_date || ''} onChange={e => setForm({...form, departure_date: e.target.value})} /></div>
-              <div className="space-y-1.5"><Label>Adults</Label>
+              <div className="space-y-1.5"><Label>Odrasli</Label>
                 <Input type="number" value={form.adults || ''} onChange={e => setForm({...form, adults: Number(e.target.value), total_pax: (Number(e.target.value)) + (form.children || 0)})} /></div>
-              <div className="space-y-1.5"><Label>Children</Label>
+              <div className="space-y-1.5"><Label>Otroci</Label>
                 <Input type="number" value={form.children || ''} onChange={e => setForm({...form, children: Number(e.target.value), total_pax: (form.adults || 0) + (Number(e.target.value))})} /></div>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5"><Label>Gross Total (€)</Label>
-                <Input type="number" step="0.01" value={form.gross_total || ''} onChange={e => {
+              <div className="space-y-1.5"><Label>Skupaj (€)</Label>
+                <Input aria-label="Skupaj" type="number" step="0.01" value={form.gross_total ?? ''} onChange={e => {
                   const gross = parseFloat(e.target.value) || 0;
                   const rate = form._channelCommissionRate || 0;
-                  setForm({...form, gross_total: gross, commission_total: gross * rate});
+                  setForm({...form, _custom:true,gross_total: gross, commission_total: gross * rate});
                 }} /></div>
-              <div className="space-y-1.5"><Label>Channel</Label>
+              <div className="space-y-1.5"><Label>Vir</Label>
                 <Select value={form.channel || 'direct'} onValueChange={v => {
                   const conn = hubConnections.find(c => c.hub_type === v);
                   const rate = conn?.commission_rate || 0;
@@ -283,7 +305,7 @@ export default function Bookings() {
                 }}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="direct">Direct</SelectItem>
+                    <SelectItem value="direct">Neposredno</SelectItem><SelectItem value="phone">Po telefonu</SelectItem>
                     {hubConnections.map(c => (
                       <SelectItem key={c.id} value={c.hub_type}>
                         {c.channel_label || c.hub_type}{c.commission_rate ? ` (${(c.commission_rate * 100).toFixed(0)}%)` : ''}
@@ -293,17 +315,18 @@ export default function Bookings() {
                 </Select>
               </div>
             </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="w-5 h-5 accent-teal-700" checked={form.status==='confirmed'} onChange={e=>setForm({...form,status:e.target.checked?'confirmed':'pending'})}/>Takoj potrdi in zasedi mesta</label>
             {(form._channelCommissionRate > 0) && (
               <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-700 flex justify-between">
-                <span>Commission ({(form._channelCommissionRate * 100).toFixed(0)}%)</span>
+                <span>Provizija ({(form._channelCommissionRate * 100).toFixed(0)}%)</span>
                 <span className="font-semibold">€{(form.commission_total || 0).toFixed(2)}</span>
               </div>
             )}
           </div>
           {invalid && <p role="status" className="text-sm text-amber-800">{invalid}</p>}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={() => createMutation.mutate(form)} disabled={!!invalid || createMutation.isPending}>Create</Button>
+            <Button variant="outline" onClick={() => setShowForm(false)}>Prekliči</Button>
+            <Button onClick={() => createMutation.mutate(form)} disabled={!!invalid || createMutation.isPending}>Ustvari</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -317,8 +340,8 @@ export default function Bookings() {
             return (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
-                  <div><p className="text-xs text-gray-400">Gost</p><p className="font-medium">{selectedBooking.customer_name || 'Guest'}</p></div>
-                  <div><p className="text-xs text-gray-400">Email</p><p className="text-sm">{selectedBooking.customer_email || '—'}</p></div>
+                  <div><p className="text-xs text-gray-400">Gost</p><p className="font-medium">{selectedBooking.customer_name || 'Gost'}</p></div>
+                  <div><p className="text-xs text-gray-400">E-pošta</p><p className="text-sm">{selectedBooking.customer_email || '—'}</p></div>
                   <div><p className="text-xs text-gray-400">Doživetje</p><p className="text-sm">{selectedBooking.experience_title}</p></div>
                   <div><p className="text-xs text-gray-400">Datum</p><p className="text-sm">{selectedBooking.departure_date || '—'}</p></div>
                   <div><p className="text-xs text-gray-400">Osebe</p><p className="text-sm">{selectedBooking.adults} odraslih, {selectedBooking.children} otrok</p></div>
@@ -331,15 +354,16 @@ export default function Bookings() {
                   <Select disabled={userRole === 'accountant' || updateMutation.isPending} value={selectedBooking.status} onValueChange={v => updateMutation.mutate({ id: selectedBooking.id, data: { status: v }})}>
                     <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="pending">Pending</SelectItem>
-                      <SelectItem value="confirmed">Confirmed</SelectItem>
-                      <SelectItem value="completed">Completed</SelectItem>
-                      <SelectItem value="cancelled">Cancelled</SelectItem>
-                      <SelectItem value="no_show">No Show</SelectItem>
+                      <SelectItem value="pending">Čaka</SelectItem>
+                      <SelectItem value="confirmed">Potrjeno</SelectItem>
+                      <SelectItem value="completed">Opravljeno</SelectItem>
+                      <SelectItem value="cancelled">Odpovedano</SelectItem>
+                      <SelectItem value="no_show">Neudeležba</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
+                {selectedBooking.customer_phone&&<a className="es-light" href={'tel:'+selectedBooking.customer_phone}>Pokliči · {selectedBooking.customer_phone}</a>}
                 {/* Email Section */}
                 <div className="border-t pt-3">
                   <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">📧 Email</p>
