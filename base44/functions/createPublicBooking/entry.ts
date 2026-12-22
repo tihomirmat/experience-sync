@@ -17,7 +17,13 @@
  *           language?, country?, notes?, gdpr_consent, website? }
  * Output: { ok, booking_reference, status, checkout_url? } or { error }
  */
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.70';
+import { fail, asError } from '../../shared/access.ts';
+import { instant, localParts, syncCustomer, quantity } from '../../shared/reservations.ts';
+
+import { secrets } from 'base44:runtime';
+const htmlEscape = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'", '&#39;');
+const safeFields = fields => Object.fromEntries(Object.entries(fields).map(([k,v]) => [k, typeof v === 'string' ? htmlEscape(v) : v]));
 
 const VALID_LANGUAGES = ['sl', 'en', 'de', 'it', 'fr', 'hr', 'other'];
 const MAX_PAX = 30;
@@ -51,7 +57,7 @@ function guestEmail(lang, { name, expTitle, date, time, pax, reference, tenantNa
     : `Your booking request has been received — ${expTitle}`;
   const rows = [
     [sl ? 'Doživetje' : 'Experience', expTitle],
-    [sl ? 'Datum' : 'Date', `${date}${time ? ` ob ${time}` : ''}`],
+    [sl ? 'Datum' : 'Date', `${date}${time ? `${sl ? " ob " : " at "}${time}` : ''}`],
     [sl ? 'Število oseb' : 'Guests', String(pax)],
     ...(estimate != null ? [[sl ? 'Znesek (ocena)' : 'Amount (estimate)', `${estimate.toFixed(2)} ${currency}`]] : []),
     [sl ? 'Referenca' : 'Reference', reference],
@@ -115,7 +121,7 @@ async function createStripeCheckout(secretKey, { amountCents, currency, productN
 
 // ── main ────────────────────────────────────────────────────────────────────
 
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
 
@@ -136,9 +142,9 @@ Deno.serve(async (req) => {
     const country = clip(body.country, 60);
     const language = VALID_LANGUAGES.includes(body.language) ? body.language : 'en';
 
-    const adults = Math.max(parseInt(body.adults) || 0, 0);
-    const children = Math.max(parseInt(body.children) || 0, 0);
-    const totalPax = adults + children;
+    const adults = body.adults;
+    const children = body.children ?? 0;
+    const totalPax = quantity(adults, children, MAX_PAX);
 
     if (!slug || !departureId) return Response.json({ error: 'Missing slug or departure' }, { status: 400 });
     if (!name || !EMAIL_RE.test(email)) return Response.json({ error: 'Valid name and e-mail required' }, { status: 400 });
@@ -147,15 +153,17 @@ Deno.serve(async (req) => {
 
     // Load and validate experience + departure
     const exps = await base44.asServiceRole.entities.Experience.filter({ booking_slug: slug, status: 'active' });
-    const exp = exps?.[0];
+    const exp = exps?.length === 1 ? exps[0] : null;
     if (!exp) return Response.json({ error: 'Experience not found' }, { status: 404 });
 
+    const tenant = await base44.asServiceRole.entities.Tenant.get(exp.tenant_id);
+    if (!tenant || tenant.status === 'suspended') fail(404, 'Experience not found');
     let departure = null;
     try { departure = await base44.asServiceRole.entities.Departure.get(departureId); } catch { /* ignore */ }
     if (!departure || departure.experience_id !== exp.id || departure.tenant_id !== exp.tenant_id) {
       return Response.json({ error: 'Departure not found' }, { status: 404 });
     }
-    if (departure.status !== 'open' || !departure.start_at || departure.start_at < new Date().toISOString()) {
+    if (departure.status !== 'open' || !(instant(departure.start_at, tenant.timezone) > Date.now())) {
       return Response.json({ error: 'This departure is no longer available' }, { status: 409 });
     }
 
@@ -187,9 +195,11 @@ Deno.serve(async (req) => {
     const grossTotal = pricePerPerson != null ? Math.round(pricePerPerson * totalPax * 100) / 100 : undefined;
 
     const expTitle = exp.title_sl || exp.title_en || '';
-    const depDate = (departure.start_at || '').slice(0, 10);
-    const depTime = (departure.start_at || '').slice(11, 16);
-
+    const local = localParts(instant(departure.start_at, tenant.timezone), tenant.timezone);
+    const depDate = local.slice(0, 10);
+    const depTime = local.slice(11, 16);
+    const depositPercent = Number(tenant.deposit_percent) || 0;
+    const depositCents = depositPercent > 0 && depositPercent <= 100 && grossTotal > 0 ? Math.round(grossTotal * depositPercent) : 0;
     const created = await base44.asServiceRole.entities.Booking.create({
       tenant_id: exp.tenant_id,
       status: 'pending',
@@ -201,7 +211,9 @@ Deno.serve(async (req) => {
       departure_date: depDate,
       departure_time: depTime,
       customer_id: customer.id,
-      customer_name: customer.name,
+      customer_name: name,
+      gdpr_consent_at: new Date().toISOString(),
+      ...(depositCents >= 50 ? { deposit_cents: depositCents } : {}),
       customer_email: customer.email,
       ...(phone ? { customer_phone: phone } : {}),
       ...(country ? { customer_country: country } : {}),
@@ -216,9 +228,7 @@ Deno.serve(async (req) => {
     });
 
     const reference = created.id.slice(-6).toUpperCase();
-    console.log(`[createPublicBooking] Pending booking ${created.id} for ${email} (${slug}, pax ${totalPax})`);
-
-    const tenant = await base44.asServiceRole.entities.Tenant.get(exp.tenant_id).catch(() => null);
+    await syncCustomer(base44.asServiceRole.entities, exp.tenant_id, customer.id).catch(() => console.warn('Pending customer refresh'));
 
     // ── Confirmation e-mails (best effort — never fail the booking) ────────
     try {
@@ -226,7 +236,7 @@ Deno.serve(async (req) => {
       const conn = conns?.find(c => c.provider === 'resend' && c.resend_api_key_enc);
       if (conn) {
         const emailLang = language === 'sl' ? 'sl' : 'en';
-        const guest = guestEmail(emailLang, { name, expTitle, date: depDate, time: depTime, pax: totalPax, reference, tenantName: tenant?.name || '', estimate: grossTotal ?? null, currency });
+        const guest = guestEmail(emailLang, safeFields({ name, expTitle, date: depDate, time: depTime, pax: totalPax, reference, tenantName: tenant?.name || '', estimate: grossTotal ?? null, currency }));
         const guestId = await sendViaResend(conn, { to: email, subject: guest.subject, html: guest.html });
         await base44.asServiceRole.entities.EmailMessage.create({
           tenant_id: exp.tenant_id, direction: 'outbound', folder: 'sent', status: 'sent',
@@ -240,7 +250,7 @@ Deno.serve(async (req) => {
         // Notify farm owners/admins
         const roles = await base44.asServiceRole.entities.UserTenantRole.filter({ tenant_id: exp.tenant_id });
         const ownerEmails = [...new Set((roles || []).filter(r => ['owner', 'admin'].includes(r.role)).map(r => r.user_email).filter(Boolean))];
-        const notif = ownerEmail({ name, email, phone, expTitle, date: depDate, time: depTime, pax: totalPax, reference, notes });
+        const notif = ownerEmail(safeFields({ name, email, phone, expTitle, date: depDate, time: depTime, pax: totalPax, reference, notes }));
         for (const to of ownerEmails.slice(0, 5)) {
           try { await sendViaResend(conn, { to, subject: notif.subject, html: notif.html }); } catch (e) { console.warn(`[createPublicBooking] owner notify failed: ${e.message}`); }
         }
@@ -254,12 +264,10 @@ Deno.serve(async (req) => {
     // ── Stripe deposit (optional) ───────────────────────────────────────────
     let checkoutUrl = null;
     try {
-      const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
-      const depositPercent = Number(tenant?.deposit_percent) || 0;
-      if (stripeKey && depositPercent > 0 && grossTotal) {
-        const depositAmount = Math.round(grossTotal * depositPercent) / 100; // percent → EUR
-        const amountCents = Math.max(Math.round(depositAmount * 100), 50); // Stripe min 0.50 €
-        const origin = req.headers.get('origin') || 'https://experience-sync-pro.base44.app';
+      const stripeKey = secrets.get('STRIPE_SECRET_KEY');
+      if (stripeKey && depositCents >= 50) {
+        const amountCents = depositCents;
+        const origin = new URL(req.headers.get('X-Base44-App-Url') || 'https://experience-sync-pro.base44.app').origin;
         const label = depositPercent >= 100 ? '' : ` — ${depositPercent}% ${language === 'sl' ? 'predplačilo' : 'deposit'}`;
         checkoutUrl = await createStripeCheckout(stripeKey, {
           amountCents,
@@ -278,6 +286,6 @@ Deno.serve(async (req) => {
 
     return Response.json({ ok: true, booking_reference: reference, status: 'pending', ...(checkoutUrl ? { checkout_url: checkoutUrl } : {}) });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return asError(error);
   }
-});
+}

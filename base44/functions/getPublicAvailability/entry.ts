@@ -10,44 +10,48 @@
  * Input:  { slug }
  * Output: { experience, departures } or { error }
  */
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.70';
+import { fail, asError } from '../../shared/access.ts';
+import { instant } from '../../shared/reservations.ts';
 
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
 
     let body = {};
     try { body = await req.json(); } catch { /* ignore */ }
-    const slug = (body.slug || '').trim();
+    const slug = typeof body?.slug === 'string' ? body.slug.trim().slice(0,100) : '';
     if (!slug) return Response.json({ error: 'slug required' }, { status: 400 });
 
     const exps = await base44.asServiceRole.entities.Experience.filter({ booking_slug: slug, status: 'active' });
-    const exp = exps?.[0];
+    const exp = exps?.length === 1 ? exps[0] : null;
     if (!exp) return Response.json({ error: 'Experience not found' }, { status: 404 });
 
-    const nowIso = new Date().toISOString();
-    const allDeps = await base44.asServiceRole.entities.Departure.filter({
-      tenant_id: exp.tenant_id,
-      experience_id: exp.id,
-      status: 'open',
-    });
-
-    const departures = (allDeps || [])
-      .filter(d => d.start_at && d.start_at >= nowIso && (d.capacity_remaining ?? d.capacity_total ?? 0) > 0)
-      .sort((a, b) => (a.start_at || '').localeCompare(b.start_at || ''))
-      .slice(0, 90)
-      .map(d => ({
-        id: d.id,
-        start_at: d.start_at,
-        end_at: d.end_at || null,
-        capacity_remaining: d.capacity_remaining ?? d.capacity_total ?? 0,
-        price: d.price_cached ?? exp.base_price_from ?? null,
-        currency: d.currency || exp.currency || 'EUR',
-      }));
+    const db = base44.asServiceRole.entities;
+    const tenant = await db.Tenant.get(exp.tenant_id);
+    if (!tenant || tenant.status === 'suspended') fail(404, 'Experience not found');
+    const timezone = tenant.timezone || 'Europe/Ljubljana';
+    const departures = [];
+    const now = Date.now();
+    const since = new Date(now - 86400000).toISOString().slice(0,10);
+    for (let offset=0; departures.length < 90; offset+=200) {
+      const rows = await db.Departure.filter({ tenant_id: exp.tenant_id, experience_id: exp.id, status: 'open', start_at: { $gte: since } }, 'start_at', 200, offset);
+      for (const dep of rows) {
+        const start = instant(dep.start_at, timezone);
+        const remaining = dep.capacity_remaining ?? dep.capacity_total ?? 0;
+        if (!(start > now) || remaining < 1) continue;
+        departures.push({ id: dep.id, start_at: new Date(start).toISOString(), end_at: dep.end_at || null,
+          capacity_remaining: remaining, price: dep.price_cached ?? exp.base_price_from ?? null,
+          currency: dep.currency || exp.currency || 'EUR' });
+      }
+      if (rows.length < 200) break;
+    }
+    departures.sort((a,b) => a.start_at.localeCompare(b.start_at));
+    departures.splice(90);
 
     // Whitelist of public experience fields
     const experience = {
-      id: exp.id,
+      timezone,
       booking_slug: exp.booking_slug,
       title_sl: exp.title_sl || '', title_en: exp.title_en || '',
       title_de: exp.title_de || '', title_hr: exp.title_hr || '',
@@ -68,6 +72,6 @@ Deno.serve(async (req) => {
 
     return Response.json({ experience, departures });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return asError(error);
   }
-});
+}
