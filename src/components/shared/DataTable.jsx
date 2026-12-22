@@ -52,7 +52,7 @@ export default function DataTable({ columns, data, isLoading = false, onRowClick
           ) : (
             data.map((row, i) => (
               <TableRow 
-                key={row.id || i} tabIndex={onRowClick?0:undefined} onKeyDown={e=>{if(e.key==='Enter'&& e.target===e.currentTarget)onRowClick?.(row)}} 
+                key={row.id || i} tabIndex={onRowClick?0:undefined} onKeyDown={e=>{if(e.key==='Enter'&& e.target===e.currentTarget)onRowClick?.(row)}}
                 className={onRowClick ? 'cursor-pointer hover:bg-gray-50/50 transition-colors' : ''}
                 onClick={() => onRowClick?.(row)}
               >
