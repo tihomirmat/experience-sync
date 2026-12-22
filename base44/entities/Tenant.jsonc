@@ -84,6 +84,39 @@
       "minimum": 0,
       "maximum": 100,
       "default": 0
+    },
+    "plan": {
+      "type": "string"
+    },
+    "trial_end": {
+      "type": "string"
+    },
+    "plan_request": {
+      "type": "string"
+    },
+    "plan_state": {
+      "type": "string"
+    },
+    "shop_slug": {
+      "type": "string"
+    },
+    "review_url": {
+      "type": "string"
+    },
+    "agent_url": {
+      "type": "string"
+    },
+    "auto_confirm": {
+      "type": "boolean"
+    },
+    "auto_remind": {
+      "type": "boolean"
+    },
+    "auto_review": {
+      "type": "boolean"
+    },
+    "auto_since": {
+      "type": "string"
     }
   },
   "required": [

@@ -1,0 +1,38 @@
+{
+  "name": "GiftVoucher",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "code": {
+      "type": "string"
+    },
+    "amount": {
+      "type": "number"
+    },
+    "valid_until": {
+      "type": "string"
+    },
+    "recipient": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string"
+    },
+    "redeemed_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "code",
+    "amount"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

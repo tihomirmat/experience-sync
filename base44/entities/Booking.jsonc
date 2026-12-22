@@ -133,6 +133,9 @@
     },
     "source_channel": {
       "type": "string"
+    },
+    "wait_id": {
+      "type": "string"
     }
   },
   "required": [

@@ -1,0 +1,32 @@
+{
+  "name": "TeamInvite",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "valid_until": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "email",
+    "role"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

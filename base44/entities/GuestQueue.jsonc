@@ -1,0 +1,44 @@
+{
+  "name": "GuestQueue",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string"
+    },
+    "departure_id": {
+      "type": "string"
+    },
+    "experience_id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "pax": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string"
+    },
+    "consent_at": {
+      "type": "string"
+    },
+    "booking_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "departure_id",
+    "experience_id"
+  ],
+  "rls": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

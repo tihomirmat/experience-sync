@@ -47,6 +47,12 @@
     "external_reserved": {
       "type": "number",
       "minimum": 0
+    },
+    "guide": {
+      "type": "string"
+    },
+    "equipment": {
+      "type": "string"
     }
   },
   "required": [
