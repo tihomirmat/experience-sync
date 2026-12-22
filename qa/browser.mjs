@@ -109,6 +109,13 @@ try{
    await page.waitForTimeout(380);assert.equal(records.Booking[0].status,'confirmed');assert.equal(records.Departure[0].capacity_remaining,0);
  });
  await test('sold out guest view',async()=>{await nav('/Book?exp=qa');assert((await body()).includes('ni prostih terminov'));assert((await body()).includes('Prijava na čakalni seznam'))});
+ await test('sold out guest can wait without occupying a seat',async()=>{
+   await page.getByText('Zasedeni termini · Prijava na čakalni seznam').click();
+   await page.getByLabel('Ime in priimek').fill('Drugi Gost');
+   await page.getByLabel('E-pošta',{exact:true}).fill('wait@example.invalid');await page.getByLabel(/Dovoljujem uporabo podatkov/).check();
+   await btn('Vpiši me na čakalni seznam').click();await page.getByText(/Vpisani ste na čakalni seznam/).waitFor();
+   assert.equal(records.GuestQueue.length,1);assert.equal(records.Departure[0].capacity_remaining,0);
+ });
  await test('report period',async()=>{
    await nav('/Reports');assert((await body()).includes('75,00'));
    await page.getByRole('combobox').click();await page.getByRole('option',{name:'Ta mesec'}).click();await page.waitForTimeout(200);assert(!(await body()).includes('75,00'));
@@ -125,6 +132,10 @@ try{
    await page.getByRole('dialog').getByRole('combobox').click();await page.getByRole('option',{name:'Odpovedano'}).click();
    await page.waitForTimeout(380);assert.equal(records.Booking[0].status,'cancelled');assert.equal(records.Departure[0].capacity_remaining,3);
    await nav('/Book?exp=qa');assert((await body()).includes('3 prosto'));
+ });
+ await test('operator converts waiting guest after cancellation',async()=>{
+   await nav('/Bookings?view=queue');page.once('dialog',d=>d.accept());await page.getByRole('button',{name:/Potrdi za/}).click();await page.getByText(/Trenutno ni čakajočih/).waitFor();
+   assert.equal(records.Departure[0].capacity_remaining,2);assert.equal(records.GuestQueue[0].status,'booked');
  });
  await test('active booking link in experience editor',async()=>{
    await nav('/Experiences');await page.getByText('Test tour',{exact:true}).first().click();
@@ -203,6 +214,26 @@ try{
    page.once('dialog',d=>d.accept());await btn('Unovči').click();await page.getByText(/Unovčen/).first().waitFor();assert.equal(records.GiftVoucher[0].state,'used');
  });
  await test('guest with missing link',async()=>{await nav('/Book');assert((await body()).includes('Doživetje ni bilo najdeno'))});
+ await test('profile edit and subscription request',async()=>{
+   await nav('/IntegrationSettings');await page.getByLabel('Kraj',{exact:true}).fill('Kranj');await btn('Shrani podatke').click();await page.getByText('Nastavitve so shranjene.').first().waitFor();
+   assert.equal(records.Tenant[0].city,'Kranj');
+   await nav('/IntegrationSettings?view=plan');await page.getByRole('button',{name:/Solo9|Solo 9|SoloZa|Solo Za/}).first().click();await btn('Oddaj zahtevek za Solo').click();
+   await page.getByText(/Zahtevek za paket Solo/).waitFor();assert.equal(records.Tenant[0].plan_request,'solo');assert(!records.Tenant[0].plan_state);
+ });
+ await test('drafts stay local, review visible only for completed visits',async()=>{
+  Object.assign(records.Tenant[0],{auto_since:'2021-01-01',auto_confirm:true,auto_review:true,auto_remind:true,review_url:'https://example.invalid/review'});
+  const now=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Ljubljana'}),tom=new Date(Date.parse(now)+86400000).toISOString().slice(0,10);
+  for(const [status,date,name] of [['confirmed',tom,'Prihod'],['completed',now,'Obisk'],['cancelled',now,'Izbris']])records.Booking.push({...records.Booking[0],id:name,customer_name:name,departure_date:date,status});
+  await nav('/Bookings?view=drafts');const s=await body();assert(s.includes('Se vidimo jutri · Prihod')&&s.includes('Potrditev rezervacije · Prihod')&&s.includes('Hvala za obisk · Obisk')&&!s.includes('Izbris'));
+  assert.equal(records.EmailMessage?.length||0,0);
+ });
+ await test('new provider with no previous membership',async()=>{
+  Object.assign(current,{id:'newUser',role:'user',email:'new@example.invalid'});await nav('/');
+  await page.getByLabel('Naziv ponudnika').fill('Nova kmetija');await btn('Začni 30-dnevni preizkus').click();
+  await page.getByText('Danes pri vas').waitFor();assert.equal(records.Tenant.at(-1).plan,'solo');assert.equal(records.Tenant.at(-1).plan_state,'trial');
+  await page.getByRole('link',{name:'Dodaj doživetje',exact:false}).first().click();await page.getByLabel('Naslov doživetja',{exact:true}).fill('Ogled kmetije');
+  await btn('Ustvari').click();await page.getByRole('dialog').waitFor({state:'hidden'});assert(records.Experience.at(-1).booking_slug.startsWith('ogled-kmetije-'));
+ });
  assert.equal(errors.length,0);assert.equal(problems.length,0);
  console.log('BROWSER PASSED',passed);
 }catch(e){console.log('FAILED',e.message.slice(0,440),e.stack?.split('\n').slice(-4));console.log('BODY',(await body().catch(()=>'' )).slice(-600));process.exitCode=1}
